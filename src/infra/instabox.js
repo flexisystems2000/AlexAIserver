@@ -270,8 +270,9 @@ async function getStatus() {
   if (!config.instabox.apiKey) {
     return { configured: false, connected: false, message: "INSTABOX_API_KEY is not set." };
   }
-  const [me, templates, machines] = await Promise.all([
+  const [me, usage, templates, machines] = await Promise.all([
     api("me"),
+    api("usage"),
     api("templates"),
     listMachines()
   ]);
@@ -282,7 +283,7 @@ async function getStatus() {
     account: me.login || null,
     organization: me.org && me.org.name || me.org && me.org.id || null,
     tier: me.org && me.org.tier || null,
-    machineLimit: me.org && me.org.limits && me.org.limits.maxMachines || null,
+    machineLimit: usage && usage.limits && usage.limits.maxMachines || null,
     machine: named ? {
       id: named.id,
       name: named.name,
