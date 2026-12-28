@@ -3,6 +3,7 @@ const config = require("../config");
 const db = require("../db/repository");
 const sandbox = require("../infra/vercel-sandbox");
 const resend = require("../infra/resend");
+const aiProvider = require("../infra/ai-provider");
 
 const MAX_TOOL_ROUNDS = 10;
 
@@ -69,33 +70,17 @@ Operating rules:
 - Return concise progress and a clear final summary with files changed and tests run.
 - You may use ordinary shell commands and tools available in the sandbox. The sandbox is not the production WhatsApp host.`;
 
-async function askModel(messages) {
-  if (!config.ai.baseUrl || !config.ai.apiKey || !config.ai.model) {
-    throw new Error("Devora AI provider is not configured. Set AI_BASE_URL, AI_API_KEY, and AI_MODEL.");
+async function askModel(messages, taskId) {
+  const result = await aiProvider.askModel(messages, tools);
+  if (result.fallback) {
+    await db.addEvent(taskId, "ai_provider_failover", {
+      selected_provider: result.provider,
+      selected_model: result.model,
+      failed_providers: result.failures
+    });
   }
-  const response = await fetch(`${config.ai.baseUrl}/chat/completions`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${config.ai.apiKey}`,
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({
-      model: config.ai.model,
-      messages,
-      tools,
-      tool_choice: "auto",
-      temperature: 0.2
-    }),
-    signal: AbortSignal.timeout(120000)
-  });
-
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(payload.error?.message || `AI provider returned HTTP ${response.status}`);
-  }
-  return payload.choices?.[0]?.message;
+  return result.message;
 }
-
 async function executeTool(name, args, taskId) {
   if (name === "resend_api") {
     const result = await resend.request({
@@ -171,7 +156,7 @@ async function runTask({ instruction, requesterJid, whatsappJid, repository }) {
 
     let finalText = "";
     for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
-      const assistant = await askModel(messages);
+      const assistant = await askModel(messages, taskId);
       if (!assistant) throw new Error("AI provider returned an empty message.");
       messages.push(assistant);
 
@@ -199,7 +184,7 @@ async function runTask({ instruction, requesterJid, whatsappJid, repository }) {
     }
 
     if (!finalText) {
-      const last = await askModel(messages);
+      const last = await askModel(messages, taskId);
       finalText = last?.content || "Execution stopped after reaching the tool-call limit. Review the task logs.";
     }
 
