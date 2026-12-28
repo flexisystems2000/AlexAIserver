@@ -10,7 +10,6 @@ const {
 const { Boom } = require("@hapi/boom");
 const config = require("../config");
 const { runTask } = require("../agent/orchestrator");
-const db = require("../db/repository");
 
 const logger = pino({ level: config.logLevel });
 let socket;
@@ -28,7 +27,7 @@ function extractText(message) {
 }
 
 function isOwner(jid) {
-  return config.whatsapp.ownerJids.length === 0 ||
+  return config.whatsapp.ownerJids.length > 0 &&
     config.whatsapp.ownerJids.includes(jid);
 }
 
