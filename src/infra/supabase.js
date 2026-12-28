@@ -143,5 +143,5 @@ async function recordEvent({ provider, eventType, status = "info", message = "",
 
 module.exports = {
   enabled, checkConnection, listIntegrations, getIntegration,
-  saveOAuthIntegration, saveCredentialIntegration, getIntegrationCredential, getOAuthAccessToken, recordEvent
+  saveOAuthIntegration, saveCredentialIntegration, getIntegrationCredential, getOAuthAccessToken, encryptSecret, decryptSecret, recordEvent
 };
