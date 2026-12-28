@@ -10,7 +10,7 @@
   "scripts": {
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
-    "check": "node --check index.js && node --check src/index.js && node --check src/config.js && node --check src/db/pool.js && node --check src/db/init.js && node --check src/db/repository.js && node --check src/whatsapp/neon-auth.js && node --check src/whatsapp/client.js && node --check src/agent/orchestrator.js && node --check src/infra/instabox.js && node --check src/infra/supabase.js && node --check src/infra/github-oauth.js && node --check src/infra/vercel-oauth.js && node --check src/infra/vercel-sandbox.js"
+    "check": "node --check index.js && node --check src/index.js && node --check src/config.js && node --check src/db/pool.js && node --check src/db/init.js && node --check src/db/repository.js && node --check src/whatsapp/neon-auth.js && node --check src/whatsapp/client.js && node --check src/agent/orchestrator.js && node --check src/infra/instabox.js && node --check src/infra/supabase.js && node --check src/infra/github-oauth.js && node --check src/infra/vercel-oauth.js && node --check src/infra/vercel-sandbox.js && node --check src/infra/resend.js"
   },
   "dependencies": {
     "@whiskeysockets/baileys": "^6.7.18",
