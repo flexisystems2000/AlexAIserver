@@ -24,7 +24,8 @@ function queryString(values = {}) {
 
 async function request(path, { method = "GET", query, body } = {}) {
   const token = await sandboxAuth.getAccessToken();
-  const qs = queryString({ ...query, teamId: query?.teamId || config.vercel.teamId || undefined });
+  const defaultTeamId = path === "/v2/teams" ? undefined : config.vercel.teamId || undefined;
+  const qs = queryString({ ...query, teamId: query?.teamId || defaultTeamId });
   const url = API + path + (qs ? "?" + qs : "");
   const response = await fetch(url, {
     method,
@@ -94,7 +95,7 @@ async function addProjectDomain({ project, domain, redirect, gitBranch }) {
   if (!domain || !/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/i.test(domain)) {
     throw new Error("A valid domain name is required.");
   }
-  return request("/v9/projects/" + segment(project, "project") + "/domains", {
+  return request("/v10/projects/" + segment(project, "project") + "/domains", {
     method: "POST", body: { name: domain, ...(redirect ? { redirect } : {}), ...(gitBranch ? { gitBranch } : {}) }
   });
 }
@@ -131,13 +132,13 @@ async function createNamedSandbox({ project, name, image, region, timeout = 1800
     ...(env ? { env } : {}),
     ...(networkPolicy ? { networkPolicy } : {})
   };
-  return request("/v4/sandboxes", { method: "POST", query: { projectId }, body });
+  return request("/v4/sandboxes", { method: "POST", body: { ...body, projectId } });
 }
 
 async function getNamedSandbox({ project, name }) {
   const projectId = project || config.vercel.projectId;
   if (!projectId) throw new Error("project is required or VERCEL_PROJECT_ID must be configured.");
-  return request("/v2/sandboxes/" + segment(name, "name"), { query: { project: projectId } });
+  return request("/v2/sandboxes/" + segment(name, "name"), { query: { projectId });
 }
 
 async function stopSandboxSession({ sessionId }) {
@@ -147,7 +148,7 @@ async function stopSandboxSession({ sessionId }) {
 async function deleteNamedSandbox({ project, name }) {
   const projectId = project || config.vercel.projectId;
   if (!projectId) throw new Error("project is required or VERCEL_PROJECT_ID must be configured.");
-  return request("/v2/sandboxes/" + segment(name, "name"), { method: "DELETE", query: { project: projectId } });
+  return request("/v2/sandboxes/" + segment(name, "name"), { method: "DELETE", query: { projectId, synchronous: true } });
 }
 
 const handlers = {
