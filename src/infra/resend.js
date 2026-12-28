@@ -17,7 +17,7 @@ async function getApiKey() {
     const stored = await supabase.getIntegrationCredential("resend");
     if (stored) return stored;
   }
-  throw new Error("Resend is not connected. Set RESEND_API_KEY or save a Resend API key in the Devora integration registry.");
+  throw new Error("Resend is not connected. The published Resend API currently documents Bearer API-key authentication, not a public third-party OAuth authorization flow. Set RESEND_API_KEY only if API-key authentication is acceptable.");
 }
 
 function normalizePath(value) {
