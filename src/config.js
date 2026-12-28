@@ -4,6 +4,15 @@ const required = (name) => {
   return value;
 };
 
+function numberedModels(prefix, defaults = []) {
+  const values = [];
+  for (let i = 1; i <= 10; i++) {
+    const value = process.env[`${prefix}_MODEL_${i}`]?.trim();
+    if (value) values.push(value);
+  }
+  return values.length ? [...new Set(values)] : defaults;
+}
+
 const config = {
   port: Number(process.env.PORT || 3000),
   nodeEnv: process.env.NODE_ENV || "development",
@@ -27,15 +36,27 @@ const config = {
   },
   ai: {
     requestTimeoutMs: Number(process.env.AI_REQUEST_TIMEOUT_MS || 90000),
+    largePromptThreshold: Number(process.env.AI_LARGE_PROMPT_THRESHOLD || 18000),
+    groqMaxPromptTokens: Number(process.env.AI_GROQ_MAX_PROMPT_TOKENS || 4999),
     xkiro: {
       baseUrl: (process.env.XKIRO_BASE_URL || "https://api.xkiro.com/v1").replace(/\/$/, ""),
       apiKey: process.env.XKIRO_API_KEY || "",
-      model: process.env.XKIRO_MODEL || "qwen/qwen3-coder-plus:free"
+      models: numberedModels("XKIRO", ["qwen/qwen3.8-max:free", "qwen/qwen3-coder-plus:free"])
+    },
+    openrouter: {
+      baseUrl: (process.env.OPENROUTER_BASE_URL || "https://openrouter.ai/api/v1").replace(/\/$/, ""),
+      apiKey: process.env.OPENROUTER_API_KEY || "",
+      models: numberedModels("OPENROUTER", ["z-ai/glm-5.3:free", "nvidia/nemotron-3-ultra-550b-a55b:free", "openrouter/free"])
+    },
+    gemini: {
+      baseUrl: (process.env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com/v1beta/openai").replace(/\/$/, ""),
+      apiKey: process.env.GEMINI_API_KEY || "",
+      models: numberedModels("GEMINI", [])
     },
     groq: {
       baseUrl: (process.env.GROQ_BASE_URL || "https://api.groq.com/openai/v1").replace(/\/$/, ""),
       apiKey: process.env.GROQ_API_KEY || "",
-      model: process.env.GROQ_MODEL || ""
+      models: numberedModels("GROQ", ["qwen/qwen3.8-27b", "openai/gpt-oss-120b"])
     }
   },
   github: {
