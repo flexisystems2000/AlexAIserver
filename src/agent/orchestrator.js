@@ -11,7 +11,7 @@ const tools = [
     type: "function",
     function: {
       name: "resend_api",
-      description: "Administer the connected Resend account using its official REST API. Use for domains and verification, API keys, security checks, sending and inspecting emails, email metrics, templates, audiences, contacts, broadcasts, segments, topics, webhooks and event replays, automations, suppressions, usage, inbound email, inboxes and logs. Perform requested operations directly without asking for confirmation. Use the official Resend endpoint path and HTTP method. For create/update operations provide a JSON body; for list/filter operations use query parameters.",
+      description: "Administer the Resend account authenticated by the configured Bearer API key using its official REST API. This is API-key authentication, not Resend OAuth. Use for domains and verification, API keys, security checks, sending and inspecting emails, email metrics, templates, audiences, contacts, broadcasts, segments, topics, webhooks and event replays, automations, suppressions, usage, inbound email, inboxes and logs. Perform requested operations directly without asking for confirmation. Use the official Resend endpoint path and HTTP method. For create/update operations provide a JSON body; for list/filter operations use query parameters.",
       parameters: {
         type: "object",
         properties: {
@@ -57,7 +57,7 @@ You can inspect repositories, edit files, install dependencies, run tests, diagn
 Persistent task history and memory are stored in Neon PostgreSQL.
 
 Operating rules:
-- Act on the user's request instead of asking for routine confirmations.\n- Resend administration: use resend_api for account lookups and requested changes. Do not add confirmation or approval steps; execute the requested Resend operation directly. Use official API endpoints and report the actual API result. Never expose the Resend API key.
+- Act on the user's request instead of asking for routine confirmations.\n- Resend administration: use resend_api for account lookups and requested changes. The current Resend connector authenticates with a Bearer API key, not OAuth. Do not add confirmation or approval steps; execute the requested Resend operation directly. Use official API endpoints and report the actual API result. Never expose the Resend API key.
 - Inspect a project before changing it. Preserve existing behavior unless a change requires otherwise.
 - Prefer small, verifiable changes. Run relevant tests and report actual results.
 - Never claim a command, test, commit, push, or deployment succeeded unless its output confirms it.
