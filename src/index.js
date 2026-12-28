@@ -21,7 +21,6 @@ const app = express();
 app.disable("x-powered-by");
 app.use(express.json({ limit: "1mb" }));
 app.use("/api/github", githubOAuth);
-app.use(legalPages);
 app.get("/api/instabox/status", async (_req, res) => {
   try {
     const status = await instabox.getStatus();
@@ -41,6 +40,7 @@ app.use((_req, res, next) => {
   res.setHeader("Cache-Control", "no-store");
   next();
 });
+app.use(legalPages);
 
 const dashboardHtml = fs.readFileSync(path.join(__dirname, "dashboard.html"), "utf8");
 
