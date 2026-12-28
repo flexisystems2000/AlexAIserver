@@ -10,52 +10,6 @@ const MAX_TOOL_ROUNDS = 10;
 
 const MAX_TOOL_CALLS = 30;
 
-/* Legacy static tool declarations are replaced by the per-task tool manager. */
-const unusedLegacyTools = [
-  {
-    type: "function",
-    function: {
-      name: "resend_api",
-      description: "Administer the Resend account authenticated by the configured Bearer API key using its official REST API. This is API-key authentication, not Resend OAuth. Use for domains and verification, API keys, security checks, sending and inspecting emails, email metrics, templates, audiences, contacts, broadcasts, segments, topics, webhooks and event replays, automations, suppressions, usage, inbound email, inboxes and logs. Perform requested operations directly without asking for confirmation. Use the official Resend endpoint path and HTTP method. For create/update operations provide a JSON body; for list/filter operations use query parameters.",
-      parameters: {
-        type: "object",
-        properties: {
-          method: { type: "string", enum: ["GET", "POST", "PATCH", "PUT", "DELETE"] },
-          path: { type: "string", description: "Path after the Resend API hostname, for example domains, domains/{domain_id}/verify, api-keys, emails, or webhooks." },
-          query: { type: "object", description: "Optional URL query parameters." },
-          body: { type: "object", description: "Optional JSON request body." }
-        },
-        required: ["method", "path"],
-        additionalProperties: false
-      }
-    }
-  },
-  {
-    type: "function",
-    function: {
-      name: "sandbox_exec",
-      description: "Execute a shell command in Devora's isolated Vercel Sandbox coding machine. Use this to inspect files, edit code, run tests, install dependencies, use git, and build projects.",
-      parameters: {
-        type: "object",
-        properties: {
-          command: { type: "string", description: "Shell command to execute." },
-          background: { type: "boolean", description: "Run as a background process." }
-        },
-        required: ["command"],
-        additionalProperties: false
-      }
-    }
-  },
-  {
-    type: "function",
-    function: {
-      name: "sandbox_pause",
-      description: "Pause the current Vercel Sandbox machine after work is complete. Use only after all commands and outputs have been collected.",
-      parameters: { type: "object", properties: {}, additionalProperties: false }
-    }
-  }
-];
-
 const systemPrompt = `You are Devora, an autonomous software engineering agent operating through WhatsApp.
 You work inside an isolated Vercel Sandbox Linux coding machine. The machine is your coding infrastructure.
 You can inspect repositories, edit files, install dependencies, run tests, diagnose failures, and prepare deployments.
