@@ -10,8 +10,6 @@ const config = {
   logLevel: process.env.LOG_LEVEL || "info",
   botName: process.env.BOT_NAME || "Devora",
   databaseUrl: required("DATABASE_URL"),
-  dashboardPassword: process.env.DASHBOARD_PASSWORD || "",
-  dashboardSessionSecret: process.env.DASHBOARD_SESSION_SECRET || process.env.DASHBOARD_PASSWORD || "",
   instabox: {
     apiKey: required("INSTABOX_API_KEY"),
     apiUrl: process.env.INSTABOX_API_URL || "https://api.instabox.sh",
