@@ -27,3 +27,25 @@ Model IDs must be currently supported by the respective provider and support the
 - Resend integration currently uses its documented Bearer API-key authentication; public third-party OAuth authorization is not documented.
 
 Keep all credentials server-side in Render environment variables. Never commit API keys or print them in logs.
+
+
+## Hierarchical tool management
+
+Devora initially sends only the compact tool-manager functions to the model. It discovers a relevant capability group and loads that group's schemas for the next model turn, rather than sending every integration function on every request.
+
+Registered groups currently include:
+
+- **GitHub**: repository discovery, project/file inspection, code search, file changes, branches, commits and issues. File changes are committed directly to the requested/default branch; Devora does not create pull requests.
+- **Vercel**: team and project discovery, project creation/settings, deployment inspection and cancellation, project-domain assignment/verification/removal, and named Sandbox/session administration.
+- **Resend**: account administration through the official REST API using the configured Bearer API key.
+- **Sandbox**: Devora's own isolated coding runtime through the Vercel Sandbox SDK.
+
+Vercel account operations reuse the encrypted Marketplace OAuth installation stored in Supabase. Short-lived Vercel access tokens are renewed by the existing Vercel OAuth client. The default team and Sandbox project are selected using `VERCEL_TEAM_ID` and `VERCEL_PROJECT_ID`; no additional Vercel environment variables were introduced for the tool group.
+
+Creating a Vercel Sandbox allocates billable compute. Persistent named sandboxes can also retain snapshots, which may incur storage charges. Stop sessions when finished and delete named sandboxes only when deletion is explicitly requested.
+
+Relevant Vercel API references:
+- [Projects API](https://vercel.com/docs/rest-api/projects)
+- [Deployments API](https://vercel.com/docs/rest-api/deployments)
+- [Project domains API](https://vercel.com/docs/rest-api/projects/add-a-domain-to-a-project)
+- [Sandbox API](https://vercel.com/docs/rest-api/sandboxes)
