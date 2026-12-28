@@ -22,6 +22,9 @@ const config = {
     serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY || "",
     schema: process.env.SUPABASE_SCHEMA || "devora"
   },
+  resend: {
+    apiKey: process.env.RESEND_API_KEY || ""
+  },
   ai: {
     baseUrl: (process.env.AI_BASE_URL || "").replace(/\/$/, ""),
     apiKey: process.env.AI_API_KEY || "",
