@@ -2,35 +2,40 @@
 
 const config = require("../config");
 
-const providers = [
-  { name: "xkiro", ...config.ai.xkiro },
-  { name: "groq", ...config.ai.groq }
-];
+function estimatePromptTokens(messages, tools) {
+  // Conservative heuristic, not a provider tokenizer. Includes tool schemas and message metadata.
+  const payload = JSON.stringify({ messages, tools: tools || [] });
+  return Math.ceil(Buffer.byteLength(payload, "utf8") / 3.5);
+}
 
 function isFallbackWorthy(error) {
   const status = Number(error.status || 0);
-  return !status || [400, 401, 402, 403, 404, 408, 409, 422, 425, 429].includes(status) || status >= 500;
+  return !status || [400, 401, 402, 403, 404, 408, 409, 413, 422, 425, 429].includes(status) || status >= 500;
 }
 
-async function requestFrom(provider, messages, tools) {
-  if (!provider.baseUrl || !provider.apiKey || !provider.model) {
-    const error = new Error(provider.name + " is not configured (missing base URL, API key or model).");
-    error.provider = provider.name;
+async function requestFrom(provider, model, messages, tools) {
+  if (!provider.baseUrl || !provider.apiKey) {
+    const error = new Error(provider.name + " is not configured (missing base URL or API key).");
     error.status = 0;
     throw error;
   }
 
+  const headers = {
+    Authorization: "Bearer " + provider.apiKey,
+    "Content-Type": "application/json"
+  };
+  if (provider.name === "openrouter") {
+    headers["HTTP-Referer"] = process.env.OPENROUTER_SITE_URL || "https://devora-ai-gtoj.onrender.com";
+    headers["X-Title"] = process.env.OPENROUTER_APP_NAME || "Devora AI";
+  }
+
   const response = await fetch(provider.baseUrl + "/chat/completions", {
     method: "POST",
-    headers: {
-      Authorization: "Bearer " + provider.apiKey,
-      "Content-Type": "application/json"
-    },
+    headers,
     body: JSON.stringify({
-      model: provider.model,
+      model,
       messages,
-      tools,
-      tool_choice: "auto",
+      ...(tools?.length ? { tools, tool_choice: "auto" } : {}),
       temperature: 0.2
     }),
     signal: AbortSignal.timeout(config.ai.requestTimeoutMs)
@@ -38,11 +43,7 @@ async function requestFrom(provider, messages, tools) {
 
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const error = new Error(
-      payload.error?.message || payload.message ||
-      provider.name + " returned HTTP " + response.status
-    );
-    error.provider = provider.name;
+    const error = new Error(payload.error?.message || payload.message || provider.name + " returned HTTP " + response.status);
     error.status = response.status;
     throw error;
   }
@@ -50,34 +51,62 @@ async function requestFrom(provider, messages, tools) {
   const message = payload.choices?.[0]?.message;
   if (!message || (typeof message.content !== "string" && !Array.isArray(message.tool_calls))) {
     const error = new Error(provider.name + " returned an invalid or empty chat-completion response.");
-    error.provider = provider.name;
     error.status = 502;
     throw error;
   }
-
-  return { message, provider: provider.name, model: provider.model };
+  return { message, provider: provider.name, model };
 }
 
-async function askModel(messages, tools) {
-  const failures = [];
-  for (const provider of providers) {
+async function tryProvider(provider, messages, tools, failures) {
+  if (!provider.apiKey) {
+    failures.push({ provider: provider.name, model: null, status: 0, message: "API key not configured" });
+    return null;
+  }
+  for (const model of provider.models) {
     try {
-      const result = await requestFrom(provider, messages, tools);
+      const result = await requestFrom(provider, model, messages, tools);
       return { ...result, fallback: failures.length > 0, failures };
     } catch (error) {
       failures.push({
         provider: provider.name,
+        model,
         status: error.status || 0,
         message: String(error.message || "Provider request failed").slice(0, 500)
       });
-      if (!isFallbackWorthy(error)) break;
+      if (!isFallbackWorthy(error)) return null;
     }
   }
+  return null;
+}
 
-  const summary = failures.map(item => item.provider + ": " + item.message).join("; ");
-  const error = new Error("All configured AI providers failed. " + (summary || "No provider is configured."));
+async function askModel(messages, tools) {
+  const failures = [];
+  const promptTokens = estimatePromptTokens(messages, tools);
+  const largePrompt = promptTokens >= config.ai.largePromptThreshold;
+  const smallEnoughForGroq = promptTokens < config.ai.groqMaxPromptTokens;
+
+  const xkiro = { name: "xkiro", ...config.ai.xkiro };
+  const openrouter = { name: "openrouter", ...config.ai.openrouter };
+  const gemini = { name: "gemini", ...config.ai.gemini };
+  const groq = { name: "groq", ...config.ai.groq };
+
+  // Large context goes directly to OpenRouter. Ordinary prompts start with xKiro.
+  const route = largePrompt
+    ? [openrouter, gemini]
+    : [xkiro, openrouter, gemini];
+
+  if (smallEnoughForGroq) route.push(groq);
+
+  for (const provider of route) {
+    const result = await tryProvider(provider, messages, tools, failures);
+    if (result) return { ...result, estimatedPromptTokens: promptTokens, largePrompt };
+  }
+
+  const error = new Error("All eligible AI providers and configured models failed. " +
+    failures.map(item => item.provider + (item.model ? " (" + item.model + ")" : "") + ": " + item.message).join("; "));
   error.providerFailures = failures;
+  error.estimatedPromptTokens = promptTokens;
   throw error;
 }
 
-module.exports = { askModel };
+module.exports = { askModel, estimatePromptTokens };
