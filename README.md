@@ -26,6 +26,8 @@ The GitHub OAuth App callback URL is `https://devora-ai-gtoj.onrender.com/api/gi
 
 ## Resend account administration
 
+**Authentication limitation:** Resend's currently published public API specification does not document a third-party OAuth authorization-code flow, authorization URL, token endpoint, or OAuth client registration flow. Its `GET /oauth/grants` and `DELETE /oauth/grants/{oauth_grant_id}` endpoints only list and revoke OAuth grants that already exist; they do not let Devora connect an account through OAuth. The public API uses Bearer API-key authentication. Devora therefore does not claim to support Resend OAuth, and the current Resend connector is API-key based. Do not configure an API key if the requirement is strictly OAuth-only.
+
 Devora includes a direct Resend REST API administration tool based on Resend's official OpenAPI specification. The WhatsApp agent can inspect and manage supported account resources without a separate confirmation workflow.
 
 Supported resource groups include:
@@ -41,11 +43,13 @@ Supported resource groups include:
 
 The integration calls the official Resend API at `https://api.resend.com`. The agent selects the HTTP method, endpoint, query parameters and JSON body based on the task. Unsupported paths are rejected. Resend's own API permissions and account plan still apply.
 
-Set `RESEND_API_KEY` in Render to connect the account. Alternatively, save the key encrypted in the Supabase `devora.integrations` registry using the Resend credential storage method. The environment variable takes precedence. Never place the key in WhatsApp messages, source control or browser code.
+To use the currently documented API-key connector, set `RESEND_API_KEY` in Render. Alternatively, save the key encrypted in the Supabase `devora.integrations` registry. The environment variable takes precedence. This authenticates Devora as the Resend account/team that issued the key, limited by that key's permissions. It does not grant access to other accounts you can log into. Never place the key in WhatsApp messages, source control or browser code.
 
 Devora does not add an extra confirmation layer to Resend operations. Requested API operations are executed directly and their actual results are reported.
 
 Official specification: https://github.com/resend/resend-openapi
+
+If Resend publishes a supported third-party OAuth authorization flow in the future, replace the API-key connector with that documented flow rather than treating the OAuth-grant management endpoints as an OAuth login.
 
 ## WhatsApp pairing dashboard
 
