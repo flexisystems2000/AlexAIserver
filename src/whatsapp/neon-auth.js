@@ -6,6 +6,7 @@ const { pool } = require("../db/pool");
 
 let writeQueue = Promise.resolve();
 let generation = 0;
+let leaseClient = null;
 
 function getKey() {
   const encoded = process.env.WHATSAPP_AUTH_ENCRYPTION_KEY;
@@ -32,6 +33,38 @@ function serial(task) {
   const next = writeQueue.then(task, task);
   writeQueue = next.catch(() => {});
   return next;
+}
+
+// A session-level PostgreSQL advisory lock prevents overlapping Render instances
+// from opening two WhatsApp Web sessions against the same Neon auth state.
+async function acquireConnectionLease() {
+  if (leaseClient) return true;
+  const client = await pool.connect();
+  try {
+    const result = await client.query(
+      "SELECT pg_try_advisory_lock(19021, 1) AS acquired"
+    );
+    if (!result.rows[0]?.acquired) {
+      client.release();
+      return false;
+    }
+    leaseClient = client;
+    return true;
+  } catch (error) {
+    client.release();
+    throw error;
+  }
+}
+
+async function releaseConnectionLease() {
+  if (!leaseClient) return;
+  const client = leaseClient;
+  leaseClient = null;
+  try {
+    await client.query("SELECT pg_advisory_unlock(19021, 1)");
+  } finally {
+    client.release();
+  }
 }
 
 async function loadAuthState() {
@@ -111,12 +144,18 @@ async function loadAuthState() {
 
 async function purgeAuthState(status = "logged_out") {
   return serial(async () => {
+    // Invalidate callbacks from every socket created before this purge.
     generation += 1;
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
       await client.query("DELETE FROM devora_whatsapp_keys WHERE account_id='primary'");
       await client.query("DELETE FROM devora_whatsapp_auth WHERE account_id='primary'");
+      // Devora is a single-owner installation: logout clears its saved memories,
+      // task prompts/results and event history as well as WhatsApp session data.
+      await client.query("DELETE FROM devora_events");
+      await client.query("DELETE FROM devora_tasks");
+      await client.query("DELETE FROM devora_memories");
       await client.query(
         "UPDATE devora_whatsapp_account SET status=$1,phone_number=NULL,updated_at=now() WHERE account_id='primary'",
         [status]
@@ -146,4 +185,11 @@ async function getAccountStatus() {
   return result.rows[0] || { status: "disconnected", phone_number: null };
 }
 
-module.exports = { loadAuthState, purgeAuthState, setAccountStatus, getAccountStatus };
+module.exports = {
+  loadAuthState,
+  purgeAuthState,
+  setAccountStatus,
+  getAccountStatus,
+  acquireConnectionLease,
+  releaseConnectionLease
+};
