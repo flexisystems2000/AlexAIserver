@@ -17,6 +17,9 @@ async function accessToken() {
   }
 
   const expiresAt = row.token_expires_at ? Date.parse(row.token_expires_at) : 0;
+  if (expiresAt && expiresAt <= Date.now() + 5 * 60 * 1000 && !row.refresh_token_ciphertext) {
+    throw new Error("GitHub access token has expired. Reconnect GitHub from the Devora dashboard.");
+  }
   if (expiresAt && expiresAt <= Date.now() + 5 * 60 * 1000 && row.refresh_token_ciphertext) {
     const refreshToken = supabase.decryptSecret
       ? supabase.decryptSecret(row.refresh_token_ciphertext)
@@ -124,9 +127,14 @@ async function getFile({ repository_full_name, path, ref }) {
 }
 
 async function getTree({ repository_full_name, tree_sha = "HEAD", recursive = true }) {
-  return request("/repos/" + encodePath(repository(repository_full_name)) + "/git/trees/" + encodeURIComponent(tree_sha), {
+  const result = await request("/repos/" + encodePath(repository(repository_full_name)) + "/git/trees/" + encodeURIComponent(tree_sha), {
     query: { recursive: recursive ? "1" : "0" }
   });
+  if (Array.isArray(result.tree) && result.tree.length > 500) {
+    result.tree = result.tree.slice(0, 500);
+    result.results_truncated = true;
+  }
+  return result;
 }
 
 async function putFile({ repository_full_name, path, content, message, branch, sha }) {
