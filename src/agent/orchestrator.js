@@ -47,7 +47,7 @@ async function executeTool(name, args, taskId, session) {
     return managerResult;
   }
 
-  if (!toolManager.hasTool(name)) return { error: `Tool is not loaded or does not exist: ${name}` };
+  if (!toolManager.hasTool(name, session)) return { error: `Tool is not loaded or does not exist: ${name}` };
 
   if (name === "resend_api") {
     const result = await resend.request({
