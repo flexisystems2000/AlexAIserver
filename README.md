@@ -8,7 +8,11 @@ WhatsApp Baileys → Devora task orchestrator → tool-capable AI endpoint → I
 
 Neon stores task records, machine metadata, execution events, durable user memory, and encrypted WhatsApp authentication state.
 
-Supabase provides a separate integration registry in the `devora` schema. The server-side adapter reads integration metadata and writes integration audit events through the Supabase Data API. Supabase credentials are read only from server environment variables.
+Supabase provides a separate integration registry in the `devora` schema. OAuth access and refresh tokens are encrypted with AES-256-GCM before storage. The encryption key is derived from the server-only `WHATSAPP_AUTH_ENCRYPTION_KEY`.
+
+## GitHub OAuth connection
+
+The GitHub OAuth App callback URL is `https://devora-ai-gtoj.onrender.com/api/github/oauth/callback`. Set `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_CALLBACK_URL`, and `GITHUB_OWNER` in Render. Open `/api/github/oauth/start` to authorize Devora. The callback validates a signed short-lived state and secure cookie, exchanges the authorization code server-side, fetches the GitHub identity, and stores the access token encrypted in `devora.integrations`. Check `/api/github/status` for connection state. This uses an OAuth App, not a PAT. The connection requests `repo,read:user,user:email` scopes. Token refresh and revocation are not yet implemented.
 
 ## WhatsApp pairing dashboard
 
@@ -32,7 +36,7 @@ The Supabase integration registry uses the existing project but keeps its tables
 3. Keep the existing database grants restricted to `service_role`. Do not grant `anon` or `authenticated` access to the Devora tables.
 4. Never put the service-role/secret key in browser code, a public repository, or a client app.
 
-At startup, Devora checks the `devora.integrations` table through the Data API. If the schema is not exposed or the key is invalid, startup continues and a warning is logged. The current adapter supports checking the connection, listing non-secret integration metadata, and recording integration events. OAuth token storage and provider-specific connection flows are separate implementation steps; raw credentials must not be stored in plaintext.
+At startup, Devora checks the `devora.integrations` table through the Data API. OAuth credentials are stored in encrypted `bytea` columns, never as plaintext. Only the server-side service role can access the schema.
 
 ## Setup
 
