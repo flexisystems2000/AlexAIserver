@@ -103,6 +103,30 @@ async function saveOAuthIntegration({ provider, accountLabel, scopes = [], acces
   return { provider, accountLabel: row.account_label, scopes, expiresAt: row.token_expires_at };
 }
 
+async function saveCredentialIntegration({ provider, credential, accountLabel = null, metadata = {} }) {
+  if (!provider || !credential) throw new Error("provider and credential are required.");
+  const now = new Date().toISOString();
+  const row = {
+    provider, auth_method: "api_key", status: "connected",
+    account_label: accountLabel, scopes: [],
+    access_token_ciphertext: null, refresh_token_ciphertext: null,
+    credential_ciphertext: encryptSecret(credential), token_expires_at: null,
+    metadata, connected_at: now, last_checked_at: now,
+    last_error: null, updated_at: now
+  };
+  await request("integrations", {
+    method: "POST", query: "on_conflict=provider", body: [row],
+    prefer: "resolution=merge-duplicates,return=minimal"
+  });
+  return { provider, accountLabel };
+}
+
+async function getIntegrationCredential(provider) {
+  const row = await getIntegration(provider);
+  if (!row || row.status !== "connected" || !row.credential_ciphertext) return null;
+  return decryptSecret(row.credential_ciphertext);
+}
+
 async function getOAuthAccessToken(provider) {
   const row = await getIntegration(provider);
   if (!row || row.status !== "connected" || !row.access_token_ciphertext) return null;
@@ -119,5 +143,5 @@ async function recordEvent({ provider, eventType, status = "info", message = "",
 
 module.exports = {
   enabled, checkConnection, listIntegrations, getIntegration,
-  saveOAuthIntegration, getOAuthAccessToken, recordEvent
+  saveOAuthIntegration, saveCredentialIntegration, getIntegrationCredential, getOAuthAccessToken, recordEvent
 };
