@@ -18,12 +18,19 @@ async function request(table, { method = "GET", query = "", body, prefer } = {})
     throw new Error("Supabase is not configured. Set SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, and SUPABASE_SCHEMA.");
   }
 
-  const headers = {
-    apikey: config.supabase.serviceRoleKey,
-    Authorization: `Bearer ${config.supabase.serviceRoleKey}`,
-    "Accept-Profile": config.supabase.schema,
-    "Content-Profile": config.supabase.schema
-  };
+  const key = config.supabase.serviceRoleKey;
+  const headers = { apikey: key };
+
+  // New sb_secret_* keys are API keys, not JWTs. Legacy service_role keys are JWTs.
+  if (!key.startsWith("sb_secret_")) {
+    headers.Authorization = `Bearer ${key}`;
+  }
+
+  if (method === "GET" || method === "HEAD") {
+    headers["Accept-Profile"] = config.supabase.schema;
+  } else {
+    headers["Content-Profile"] = config.supabase.schema;
+  }
 
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (prefer) headers.Prefer = prefer;
