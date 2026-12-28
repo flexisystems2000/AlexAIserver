@@ -139,6 +139,7 @@ async function createNamedSandbox({ project, name, image, region, timeout = 1800
   if (!projectId) throw new Error("project is required or VERCEL_PROJECT_ID must be configured.");
   if (!name || !/^[A-Za-z0-9_-]{1,128}$/.test(name)) throw new Error("Sandbox name must contain only letters, numbers, underscores or hyphens.");
   const cpu = Math.max(1, Number(vcpus) || 2);
+  if (cpu !== 1 && cpu % 2 !== 0) throw new Error("Vercel Sandbox vCPUs must be 1 or an even number.");
   const ram = Number(memory) || cpu * 2048;
   if (ram !== cpu * 2048) throw new Error("Vercel Sandbox memory must equal vCPUs multiplied by 2048 MB.");
   const body = {
