@@ -180,8 +180,11 @@ function executeManagerTool(name, args, session) {
   return null;
 }
 
-function hasTool(name) {
-  return Object.values(groups).some(group => group.tools.some(tool => tool.function.name === name));
+function hasTool(name, session) {
+  return [...session.loaded].some(id => {
+    const group = groups[id];
+    return Boolean(group && group.tools.some(tool => tool.function.name === name));
+  });
 }
 
 module.exports = { createSession, getTools, executeManagerTool, hasTool };
