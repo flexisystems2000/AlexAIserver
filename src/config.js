@@ -13,6 +13,13 @@ function numberedModels(prefix, defaults = []) {
   return values.length ? [...new Set(values)] : defaults;
 }
 
+function legacyModelList(primaryName, fallbackName) {
+  const primary = (process.env[primaryName] || "").trim();
+  const fallbacks = (process.env[fallbackName] || "")
+    .split(",").map(value => value.trim()).filter(Boolean);
+  return [...new Set([primary, ...fallbacks].filter(Boolean))];
+}
+
 const config = {
   port: Number(process.env.PORT || 3000),
   nodeEnv: process.env.NODE_ENV || "development",
@@ -46,12 +53,12 @@ const config = {
     openrouter: {
       baseUrl: (process.env.OPENROUTER_BASE_URL || "https://openrouter.ai/api/v1").replace(/\/$/, ""),
       apiKey: process.env.OPENROUTER_API_KEY || "",
-      models: numberedModels("OPENROUTER", ["z-ai/glm-5.3:free", "nvidia/nemotron-3-ultra-550b-a55b:free", "openrouter/free"])
+      models: legacyModelList("OPENROUTER_MODEL", "OPENROUTER_FALLBACK_MODELS")
     },
     gemini: {
       baseUrl: (process.env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com/v1beta/openai").replace(/\/$/, ""),
       apiKey: process.env.GEMINI_API_KEY || "",
-      models: numberedModels("GEMINI", [])
+      models: legacyModelList("GEMINI_MODEL", "GEMINI_FALLBACK_MODELS")
     },
     groq: {
       baseUrl: (process.env.GROQ_BASE_URL || "https://api.groq.com/openai/v1").replace(/\/$/, ""),
