@@ -99,6 +99,9 @@ router.get("/oauth/callback", async (req, res) => {
     });
     if (!userResponse.ok) throw new Error("GitHub user lookup failed with HTTP " + userResponse.status);
     const user = await userResponse.json();
+    if (config.github.owner && String(user.login).toLowerCase() !== config.github.owner.toLowerCase()) {
+      return res.status(403).send("This GitHub account is not the configured Devora owner account.");
+    }
     const scopes = String(tokenData.scope || "").split(",").map(x => x.trim()).filter(Boolean);
     const expiresAt = tokenData.expires_in
       ? new Date(Date.now() + Number(tokenData.expires_in) * 1000).toISOString()
