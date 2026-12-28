@@ -4,32 +4,42 @@ Devora is an autonomous developer agent with WhatsApp (Baileys) as its interface
 
 ## Architecture
 
-WhatsApp Baileys → Devora task orchestrator → tool-capable AI endpoint → InstaBox Linux coding machine
+WhatsApp Baileys → Devora task orchestrator → tool-capable AI endpoint → InstaBox Linux coding machine.
 
-Neon stores task records, machine metadata, execution events, and durable user memory.
+Neon stores task records, machine metadata, execution events, durable user memory, and encrypted WhatsApp authentication state.
 
-## Current foundation
+## WhatsApp pairing dashboard
 
-- Baileys WhatsApp connection and `!devora` task command.
-- Neon PostgreSQL connection and schema for tasks, memories, machine metadata, and audit events.
-- InstaBox SDK adapter for machine creation, reconnection, command execution, and pause.
-- OpenAI-compatible tool-calling model adapter.
-- Basic health endpoints: `/ping` and `/health`.
+Open `/dashboard` on the deployed server. The dashboard is password-protected and supports:
+
+- QR-code pairing.
+- Pairing-code login using a phone number with country code.
+- Live connection status.
+- Explicit WhatsApp logout.
+
+The Baileys credentials and Signal key-store entries are encrypted with AES-256-GCM before being written to Neon. They are not stored on the application filesystem. A normal process restart or temporary network failure preserves the session. A confirmed WhatsApp logout deletes the account's encrypted credential and key rows from Neon and prevents the old socket from recreating them.
 
 ## Setup
 
-1. Create a Neon PostgreSQL database.
-2. Run `src/db/schema.sql` against that database.
-3. Copy `.env.example` to `.env` and fill in the credentials.
-4. Install packages with `npm install`.
-5. Start with `npm start`.
-6. Complete the WhatsApp device pairing using the Baileys auth workflow and persist the auth directory on durable storage.
+1. Create a Neon PostgreSQL database and use its pooled connection string.
+2. Copy `.env.example` to the deployment environment and set all required values.
+3. Generate a 32-byte WhatsApp auth encryption key:
+   ```sh
+   node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+   ```
+4. Set `WHATSAPP_AUTH_ENCRYPTION_KEY`, `DASHBOARD_PASSWORD`, and `DASHBOARD_SESSION_SECRET` as deployment secrets. Never commit these values.
+5. Install dependencies with `npm install`.
+6. Start with `npm start`. Startup initializes `src/db/schema.sql` and `src/db/whatsapp-auth.sql` in Neon.
+7. Open `/dashboard`, sign in, and pair WhatsApp.
 
 ## Important environment variables
 
-- `DATABASE_URL`: Neon pooled PostgreSQL connection string.
+- `DATABASE_URL`: Neon PostgreSQL pooled connection string.
+- `WHATSAPP_AUTH_ENCRYPTION_KEY`: base64-encoded 32-byte AES-256-GCM key.
+- `DASHBOARD_PASSWORD`: password for the pairing dashboard.
+- `DASHBOARD_SESSION_SECRET`: independent secret used to sign dashboard sessions.
 - `INSTABOX_API_KEY`: InstaBox API key.
-- `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL`: an OpenAI-compatible model endpoint that supports tool calling.
+- `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL`: OpenAI-compatible tool-calling model endpoint.
 - `WHATSAPP_OWNER_JIDS`: comma-separated WhatsApp JIDs allowed to issue developer tasks.
 
 ## WhatsApp command
@@ -38,8 +48,13 @@ Neon stores task records, machine metadata, execution events, and durable user m
 
 The command currently runs shell tasks inside the InstaBox workspace. Repository cloning and authenticated GitHub operations are the next integration layer. Do not put secrets in prompts or shell output.
 
-## Safety
+## Safety and session lifecycle
 
-Devora does not request confirmation for routine actions. It blocks a small set of clearly dangerous host-level commands, keeps task logs, and executes code inside the isolated InstaBox machine rather than on the WhatsApp server itself.
+- Dashboard login is protected by an HttpOnly, SameSite cookie, with Secure enabled in production.
+- Login attempts are rate-limited by IP after repeated failures.
+- Auth credentials and Signal keys are encrypted before database writes.
+- Temporary disconnects and server restarts preserve the session.
+- Confirmed logout deletes the stored credentials and Signal keys.
+- Graceful server shutdown does not log out WhatsApp or delete credentials.
 
-This is an early foundation, not a finished autonomous engineering platform. Deployment integrations, repository workspace provisioning, checkpoint/restore orchestration, richer memory retrieval, and automated test coverage remain to be implemented.
+Devora is an early foundation. Deployment integrations, repository workspace provisioning, checkpoint/restore orchestration, richer memory retrieval, and broader automated integration tests remain to be implemented.
