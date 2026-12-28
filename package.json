@@ -1,0 +1,22 @@
+{
+  "name": "devora-ai-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Devora AI autonomous WhatsApp coding agent, powered by Neon and InstaBox",
+  "main": "src/index.js",
+  "engines": { "node": ">=20.0.0" },
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "check": "node --check src/index.js && node --check src/whatsapp/client.js && node --check src/agent/orchestrator.js && node --check src/infra/instabox.js"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "^6.7.18",
+    "@insforge/instabox-sdk": "latest",
+    "@hapi/boom": "^10.0.1",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "pg": "^8.13.1",
+    "pino": "^9.6.0"
+  }
+}
