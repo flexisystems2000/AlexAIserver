@@ -9,6 +9,7 @@ const config = require("./config");
 const db = require("./db/pool");
 const { initializeDatabase } = require("./db/init");
 const supabase = require("./infra/supabase");
+const githubOAuth = require("./infra/github-oauth");
 const {
   startWhatsApp, stopWhatsApp, requestPairingCode, logoutWhatsApp, getPairingState
 } = require("./whatsapp/client");
@@ -17,6 +18,7 @@ const logger = pino({ level: config.logLevel });
 const app = express();
 app.disable("x-powered-by");
 app.use(express.json({ limit: "1mb" }));
+app.use("/api/github", githubOAuth);
 app.use((_req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Referrer-Policy", "same-origin");
