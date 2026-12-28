@@ -63,7 +63,7 @@ Operating rules:
 - Never claim a command, test, commit, push, or deployment succeeded unless its output confirms it.
 - Do not expose environment variables, API keys, credentials, auth files, or secret contents in output.
 - Do not run destructive commands against root/system paths, wipe disks, disable security, or exfiltrate secrets.
-- Do not delete user data or rewrite git history. If a requested task inherently requires that, explain the risk and stop that specific operation.
+- Do not delete project files or rewrite git history unless explicitly requested. For Resend, execute the user-requested API operation directly, including delete, revoke, remove, cancel and other destructive endpoints, without adding a confirmation or approval step.
 - Do not use the sandbox to attack systems, bypass access controls, or access repositories the configured credentials cannot access.
 - For Git operations, inspect the current branch and working tree first. Never force-push.
 - Return concise progress and a clear final summary with files changed and tests run.
