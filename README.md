@@ -4,26 +4,18 @@ Devora is an autonomous developer agent with WhatsApp (Baileys) as its interface
 
 ## AI provider routing
 
-Devora supports four OpenAI-compatible providers and numbered model fallbacks within each provider:
+Devora supports four OpenAI-compatible providers:
 
-1. xKiro for everyday coding, trying `XKIRO_MODEL_1`, then `XKIRO_MODEL_2`, etc.
-2. OpenRouter for large prompts and as the first fallback, trying numbered models in order.
-3. Google AI Studio as the next fallback.
-4. Groq as an emergency lane only when the estimated prompt is below `AI_GROQ_MAX_PROMPT_TOKENS`.
+1. xKiro: numbered models `XKIRO_MODEL_1`, `XKIRO_MODEL_2`, etc.
+2. OpenRouter: preserves the existing `OPENROUTER_MODEL` and comma-separated `OPENROUTER_FALLBACK_MODELS` variables.
+3. Google AI Studio: preserves the existing `GEMINI_MODEL` variable (and optional comma-separated `GEMINI_FALLBACK_MODELS`).
+4. Groq: numbered models `GROQ_MODEL_1`, `GROQ_MODEL_2`, etc., as an emergency lane for small prompts only.
 
-Prompts estimated at or above `AI_LARGE_PROMPT_THRESHOLD` go directly to OpenRouter, then Gemini. Smaller prompts start with xKiro, then OpenRouter, then Gemini, then Groq if under the Groq cutoff. The prompt-size estimator is a conservative character/byte heuristic, not an exact tokenizer; provider context and quota limits still apply.
+Prompts estimated at or above `AI_LARGE_PROMPT_THRESHOLD` go directly to OpenRouter, then Gemini. Smaller prompts start with xKiro, then OpenRouter, then Gemini, then Groq if below `AI_GROQ_MAX_PROMPT_TOKENS`. The prompt-size estimator is a byte/character heuristic, not an exact tokenizer; provider context and quota limits still apply.
 
-Each provider tries its numbered models in order. Failures are recorded and the same message history and tool definitions are passed to the next eligible model/provider. OpenRouter requests include application attribution headers. Configure an actual $0 spending limit in the OpenRouter key/account settings; the environment configuration alone cannot enforce billing limits.
+Each provider tries its configured models in order. The same message history and tool definitions are passed to the next eligible model/provider. OpenRouter requests include application attribution headers. Configure any desired spend limit in OpenRouter account settings; environment variables alone cannot enforce billing limits.
 
-### Environment variables
-
-- xKiro: `XKIRO_BASE_URL`, `XKIRO_API_KEY`, `XKIRO_MODEL_1`, `XKIRO_MODEL_2`.
-- OpenRouter: `OPENROUTER_BASE_URL`, `OPENROUTER_API_KEY`, `OPENROUTER_MODEL_1` through `OPENROUTER_MODEL_3`.
-- Google AI Studio: `GEMINI_BASE_URL`, `GEMINI_API_KEY`, `GEMINI_MODEL_1` and subsequent numbered model variables.
-- Groq: `GROQ_BASE_URL`, `GROQ_API_KEY`, `GROQ_MODEL_1`, `GROQ_MODEL_2`.
-- Routing: `AI_REQUEST_TIMEOUT_MS`, `AI_LARGE_PROMPT_THRESHOLD`, `AI_GROQ_MAX_PROMPT_TOKENS`.
-
-Model IDs in deployment environment variables must be currently supported by the respective provider and must support the features Devora uses, especially tool calling. Model names and free-tier quotas change; verify them against each provider's live model catalogue before relying on them. The supplied example model IDs are configuration candidates, not a guarantee of current availability.
+Model IDs must be currently supported by the respective provider and support the features Devora uses, especially tool calling. Verify model names and free-tier quotas against provider catalogues before relying on them.
 
 ## Existing infrastructure and integrations
 
