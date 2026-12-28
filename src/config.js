@@ -17,13 +17,20 @@ const config = {
     machineName: process.env.INSTABOX_MACHINE_NAME || "devora-worker",
     autoPauseMinutes: Number(process.env.INSTABOX_AUTO_PAUSE_MINUTES || 25)
   },
+  supabase: {
+    url: (process.env.SUPABASE_URL || "").replace(/\/$/, ""),
+    serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY || "",
+    schema: process.env.SUPABASE_SCHEMA || "devora"
+  },
   ai: {
     baseUrl: (process.env.AI_BASE_URL || "").replace(/\/$/, ""),
     apiKey: process.env.AI_API_KEY || "",
     model: process.env.AI_MODEL || ""
   },
   github: {
-    token: process.env.GITHUB_TOKEN || "",
+    clientId: process.env.GITHUB_CLIENT_ID || "",
+    clientSecret: process.env.GITHUB_CLIENT_SECRET || "",
+    callbackUrl: process.env.GITHUB_CALLBACK_URL || "",
     owner: process.env.GITHUB_OWNER || ""
   },
   whatsapp: {
