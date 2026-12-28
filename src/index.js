@@ -118,7 +118,7 @@ app.get("/api/dashboard/check", requireDashboard, (_req, res) => res.json({ auth
 app.get("/api/whatsapp/status", requireDashboard, async (_req, res) => {
   try {
     const state = await getPairingState();
-    res.json({ state: state.state, phoneNumber: state.phoneNumber, error: state.error });
+    res.json({ state: state.state, phoneNumber: state.phoneNumber, qr: Boolean(state.qr), error: state.error });
   } catch (error) {
     logger.error({ err: error }, "Could not read WhatsApp status");
     res.status(500).json({ error: "Could not read WhatsApp status." });
