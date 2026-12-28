@@ -10,12 +10,12 @@ const config = {
   logLevel: process.env.LOG_LEVEL || "info",
   botName: process.env.BOT_NAME || "Devora",
   databaseUrl: required("DATABASE_URL"),
-  instabox: {
-    apiKey: process.env.INSTABOX_API_KEY || "",
-    apiUrl: process.env.INSTABOX_API_URL || "https://api.instabox.sh",
-    template: process.env.INSTABOX_TEMPLATE || "agent-browser",
-    machineName: process.env.INSTABOX_MACHINE_NAME || "devora-worker",
-    autoPauseMinutes: Number(process.env.INSTABOX_AUTO_PAUSE_MINUTES || 25)
+  vercel: {
+    clientId: process.env.VERCEL_CLIENT_ID || "",
+    clientSecret: process.env.VERCEL_CLIENT_SECRET || "",
+    callbackUrl: process.env.VERCEL_CALLBACK_URL || "https://devora-ai-gtoj.onrender.com/api/vercel/oauth/callback",
+    teamId: process.env.VERCEL_TEAM_ID || "team_4400C7aNhhSNsRqZ7ooo1apr",
+    projectId: process.env.VERCEL_PROJECT_ID || "prj_zCHOdCh3Og8BTPIxgEMDFLxACHcZ"
   },
   supabase: {
     url: (process.env.SUPABASE_URL || "").replace(/\/$/, ""),
