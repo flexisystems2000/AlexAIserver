@@ -10,12 +10,14 @@ Neon stores task records, machine metadata, execution events, durable user memor
 
 ## WhatsApp pairing dashboard
 
-Open `/dashboard` on the deployed server. The dashboard is password-protected and supports:
+Open `/dashboard` on the deployed server. The dashboard is publicly accessible without a password and supports:
 
 - QR-code pairing.
 - Pairing-code login using a phone number with country code.
 - Live connection status.
 - Explicit WhatsApp logout.
+
+**Security warning:** anyone who can reach the public dashboard can view the live pairing QR code, request a pairing code, or log out the connected WhatsApp account. Do not share the dashboard URL publicly. The dashboard intentionally has no login screen at the owner's request.
 
 The Baileys credentials and Signal key-store entries are encrypted with AES-256-GCM before being written to Neon. They are not stored on the application filesystem. A normal process restart or temporary network failure preserves the session. A confirmed WhatsApp logout deletes the account's encrypted credential and key rows from Neon and prevents the old socket from recreating them.
 
@@ -50,8 +52,6 @@ The command currently runs shell tasks inside the InstaBox workspace. Repository
 
 ## Safety and session lifecycle
 
-- Dashboard login is protected by an HttpOnly, SameSite cookie, with Secure enabled in production.
-- Login attempts are rate-limited by IP after repeated failures.
 - Auth credentials and Signal keys are encrypted before database writes.
 - Temporary disconnects and server restarts preserve the session.
 - Confirmed logout deletes the stored credentials and Signal keys.
