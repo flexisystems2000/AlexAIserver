@@ -10,11 +10,15 @@ Neon stores task records, machine metadata, execution events, durable user memor
 
 Supabase provides a separate integration registry in the `devora` schema. OAuth access and refresh tokens are encrypted with AES-256-GCM before storage. The encryption key is derived from the server-only `WHATSAPP_AUTH_ENCRYPTION_KEY`.
 
-## InstaBox coding infrastructure
+## Vercel Sandbox coding infrastructure
 
-Devora talks to InstaBox through its HTTPS API using `Authorization: Bearer <INSTABOX_API_KEY>`. The API adapter uses the `/v1` endpoints to inspect the account, list templates and machines, create a machine, wait for asynchronous lifecycle operations, resume suspended machines, execute commands, and suspend the machine when requested. It reuses the named machine and the machine ID stored in Neon instead of creating a new machine for every task. Coding commands are serialized so concurrent WhatsApp requests do not collide on the same free-tier machine. The dashboard exposes a read-only InstaBox status check at `/api/instabox/status`.
+Devora uses the Vercel Marketplace integration registered for the Devora AI account. Open `/api/vercel/install` from the dashboard to start the installation flow. The callback validates a signed state cookie, exchanges the one-time authorization code with Vercel, and stores the installation ID and encrypted short-lived access token in the private Supabase `devora.integrations` registry.
 
-Set `INSTABOX_API_KEY` in Render. The configured template ID must appear as creatable in the account's `/v1/templates` response. Devora reports the available template IDs if the configured one is not available. The API key is sent as a Bearer token and must never be committed or exposed to the browser.
+Vercel short-lived integration tokens expire after one hour. Devora requests a replacement using the integration client credentials and installation ID when the saved token is close to expiry. No long-lived Vercel user token is stored.
+
+Coding tasks use the official `@vercel/sandbox` JavaScript SDK. Devora creates an isolated Linux environment in the `devora-sandbox` Vercel project, executes shell commands, and stops the sandbox when the agent finishes. Sandbox creation is demand-driven; dashboard status checks do not launch a VM.
+
+Set `VERCEL_CLIENT_ID`, `VERCEL_CLIENT_SECRET`, and `VERCEL_CALLBACK_URL` in Render. The callback must exactly match the Redirect URL configured in the Vercel Integration Console. `VERCEL_TEAM_ID` and `VERCEL_PROJECT_ID` identify the team and sandbox project. Never commit or expose the client secret or access tokens.
 
 ## GitHub OAuth connection
 
