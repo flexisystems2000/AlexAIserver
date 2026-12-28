@@ -68,6 +68,22 @@ async function getProject({ project }) {
   return request("/v9/projects/" + segment(project, "project"));
 }
 
+async function createProject({ name, framework, rootDirectory, buildCommand, gitRepository } = {}) {
+  if (!name) throw new Error("Project name is required.");
+  return request("/v10/projects", {
+    method: "POST",
+    body: { name, ...(framework ? { framework } : {}), ...(rootDirectory ? { rootDirectory } : {}),
+      ...(buildCommand ? { buildCommand } : {}), ...(gitRepository ? { gitRepository } : {}) }
+  });
+}
+
+async function updateProject({ project, requestBody } = {}) {
+  if (!requestBody || typeof requestBody !== "object" || Array.isArray(requestBody)) {
+    throw new Error("requestBody must be a JSON object containing the project settings to update.");
+  }
+  return request("/v9/projects/" + segment(project, "project"), { method: "PATCH", body: requestBody });
+}
+
 async function listDeployments({ projectId, branch, target, state, limit = 20, from, to, sha } = {}) {
   if (!projectId && !branch && !sha) throw new Error("Provide projectId, branch or sha to scope deployment history.");
   return request("/v7/deployments", {
@@ -89,6 +105,10 @@ async function listProjectDomains({ project }) {
 
 async function getProjectDomain({ project, domain }) {
   return request("/v9/projects/" + segment(project, "project") + "/domains/" + segment(domain, "domain"));
+}
+
+async function verifyProjectDomain({ project, domain }) {
+  return request("/v9/projects/" + segment(project, "project") + "/domains/" + segment(domain, "domain") + "/verify", { method: "POST" });
 }
 
 async function addProjectDomain({ project, domain, redirect, gitBranch }) {
@@ -141,6 +161,14 @@ async function getNamedSandbox({ project, name }) {
   return request("/v2/sandboxes/" + segment(name, "name"), { query: { projectId } });
 }
 
+async function listSandboxSessions({ project, name, limit = 20, cursor, sortOrder = "desc" } = {}) {
+  const projectId = project || config.vercel.projectId;
+  if (!projectId) throw new Error("project is required or VERCEL_PROJECT_ID must be configured.");
+  return request("/v2/sandboxes/sessions", {
+    query: { project: projectId, name, limit: Math.min(Math.max(Number(limit) || 20, 1), 50), cursor, sortOrder }
+  });
+}
+
 async function stopSandboxSession({ sessionId }) {
   return request("/v2/sandboxes/sessions/" + segment(sessionId, "sessionId") + "/stop", { method: "POST" });
 }
@@ -155,15 +183,19 @@ const handlers = {
   vercel_list_teams: listTeams,
   vercel_list_projects: listProjects,
   vercel_get_project: getProject,
+  vercel_create_project: createProject,
+  vercel_update_project: updateProject,
   vercel_list_deployments: listDeployments,
   vercel_get_deployment: getDeployment,
   vercel_cancel_deployment: cancelDeployment,
   vercel_list_project_domains: listProjectDomains,
   vercel_get_project_domain: getProjectDomain,
+  vercel_verify_project_domain: verifyProjectDomain,
   vercel_add_project_domain: addProjectDomain,
   vercel_remove_project_domain: removeProjectDomain,
   vercel_list_sandboxes: listSandboxes,
   vercel_create_named_sandbox: createNamedSandbox,
+  vercel_list_sandbox_sessions: listSandboxSessions,
   vercel_get_named_sandbox: getNamedSandbox,
   vercel_stop_sandbox_session: stopSandboxSession,
   vercel_delete_named_sandbox: deleteNamedSandbox
@@ -176,8 +208,8 @@ async function executeTool(name, args) {
 }
 
 module.exports = {
-  request, listTeams, listProjects, getProject, listDeployments, getDeployment,
-  cancelDeployment, listProjectDomains, getProjectDomain, addProjectDomain,
-  removeProjectDomain, listSandboxes, createNamedSandbox, getNamedSandbox,
+  request, listTeams, listProjects, getProject, createProject, updateProject, listDeployments, getDeployment,
+  cancelDeployment, listProjectDomains, getProjectDomain, verifyProjectDomain, addProjectDomain,
+  removeProjectDomain, listSandboxes, listSandboxSessions, createNamedSandbox, getNamedSandbox,
   stopSandboxSession, deleteNamedSandbox, executeTool
 };
