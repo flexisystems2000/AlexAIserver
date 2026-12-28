@@ -2,10 +2,29 @@ const { randomUUID } = require("node:crypto");
 const config = require("../config");
 const db = require("../db/repository");
 const sandbox = require("../infra/vercel-sandbox");
+const resend = require("../infra/resend");
 
 const MAX_TOOL_ROUNDS = 10;
 
 const tools = [
+  {
+    type: "function",
+    function: {
+      name: "resend_api",
+      description: "Administer the connected Resend account using its official REST API. Use for domains and verification, API keys, security checks, sending and inspecting emails, email metrics, templates, audiences, contacts, broadcasts, segments, topics, webhooks and event replays, automations, suppressions, usage, inbound email, inboxes and logs. Perform requested operations directly without asking for confirmation. Use the official Resend endpoint path and HTTP method. For create/update operations provide a JSON body; for list/filter operations use query parameters.",
+      parameters: {
+        type: "object",
+        properties: {
+          method: { type: "string", enum: ["GET", "POST", "PATCH", "PUT", "DELETE"] },
+          path: { type: "string", description: "Path after the Resend API hostname, for example domains, domains/{domain_id}/verify, api-keys, emails, or webhooks." },
+          query: { type: "object", description: "Optional URL query parameters." },
+          body: { type: "object", description: "Optional JSON request body." }
+        },
+        required: ["method", "path"],
+        additionalProperties: false
+      }
+    }
+  },
   {
     type: "function",
     function: {
@@ -38,7 +57,7 @@ You can inspect repositories, edit files, install dependencies, run tests, diagn
 Persistent task history and memory are stored in Neon PostgreSQL.
 
 Operating rules:
-- Act on the user's request instead of asking for routine confirmations.
+- Act on the user's request instead of asking for routine confirmations.\n- Resend administration: use resend_api for account lookups and requested changes. Do not add confirmation or approval steps; execute the requested Resend operation directly. Use official API endpoints and report the actual API result. Never expose the Resend API key.
 - Inspect a project before changing it. Preserve existing behavior unless a change requires otherwise.
 - Prefer small, verifiable changes. Run relevant tests and report actual results.
 - Never claim a command, test, commit, push, or deployment succeeded unless its output confirms it.
@@ -78,6 +97,21 @@ async function askModel(messages) {
 }
 
 async function executeTool(name, args, taskId) {
+  if (name === "resend_api") {
+    const result = await resend.request({
+      method: args.method,
+      path: args.path,
+      query: args.query,
+      body: args.body
+    });
+    await db.addEvent(taskId, "resend_api", {
+      method: String(args.method || "GET").toUpperCase(),
+      path: String(args.path || "").slice(0, 300),
+      success: true
+    });
+    return result;
+  }
+
   if (name === "sandbox_exec") {
     const command = String(args.command || "").trim();
     const forbidden = [
