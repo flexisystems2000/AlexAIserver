@@ -5,7 +5,7 @@ const supabase = require("./supabase");
 
 const BASE_URL = "https://api.resend.com";
 const ALLOWED_ROOTS = [
-  "emails", "domains", "api-keys", "oauth/grants", "security-checks",
+  "emails", "domains", "api-keys", "oauth", "security-checks",
   "templates", "audiences", "contacts", "broadcasts", "webhooks",
   "segments", "topics", "contact-properties", "logs", "automations",
   "events", "suppressions", "usage", "inboxes"
@@ -26,7 +26,7 @@ function normalizePath(value) {
     throw new Error("A valid Resend API path is required.");
   }
   const root = raw.split("/")[0];
-  if (!ALLOWED_ROOTS.includes(root)) {
+  if (!ALLOWED_ROOTS.includes(root) || (root === "oauth" && !raw.startsWith("oauth/grants"))) {
     throw new Error("Unsupported Resend API resource: " + root);
   }
   return raw;
