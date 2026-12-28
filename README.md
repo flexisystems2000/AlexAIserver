@@ -10,6 +10,22 @@ Neon stores task records, machine metadata, execution events, durable user memor
 
 Supabase provides a separate integration registry in the `devora` schema. OAuth access and refresh tokens are encrypted with AES-256-GCM before storage. The encryption key is derived from the server-only `WHATSAPP_AUTH_ENCRYPTION_KEY`.
 
+## AI gateway and automatic failover
+
+Devora uses xKiro as its primary OpenAI-compatible AI gateway and Groq as its automatic backup. Every model request tries xKiro first. If xKiro is unavailable, rate-limited, out of quota/credits, rejects the configured model or request, times out, or returns a server error, Devora retries that same conversation turn through Groq. The same tool definitions and message history are sent to the backup, so tool calling can continue without restarting the task. Failover events are recorded in Neon without storing provider API keys.
+
+Configure these server-side Render variables:
+
+- `XKIRO_BASE_URL=https://api.xkiro.com/v1`
+- `XKIRO_API_KEY`: xKiro API key.
+- `XKIRO_MODEL=qwen/qwen3-coder-plus:free` (change this to another API-callable tool-capable xKiro model when needed).
+- `GROQ_BASE_URL=https://api.groq.com/openai/v1`
+- `GROQ_API_KEY`: Groq API key.
+- `GROQ_MODEL`: a currently available Groq model that supports native tool calling.
+- `AI_REQUEST_TIMEOUT_MS=90000` (optional).
+
+Do not use xKiro Claude or other models restricted to xKCode/web chat for raw API calls. Groq's model ID must be set explicitly because model availability and deprecation can change. Both providers must be configured for automatic failover. If both fail, Devora reports the provider failures rather than pretending the task succeeded.
+
 ## Vercel Sandbox coding infrastructure
 
 Devora uses the Vercel Marketplace integration registered for the Devora AI account. Open `/api/vercel/install` from the dashboard to start the installation flow. The callback validates a signed state cookie, exchanges the one-time authorization code with Vercel, and stores the installation ID and encrypted short-lived access token in the private Supabase `devora.integrations` registry.
