@@ -51,6 +51,9 @@ Operating rules:
 - You may use ordinary shell commands and tools available in the sandbox. The sandbox is not the production WhatsApp host.`;
 
 async function askModel(messages) {
+  if (!config.ai.baseUrl || !config.ai.apiKey || !config.ai.model) {
+    throw new Error("Devora AI provider is not configured. Set AI_BASE_URL, AI_API_KEY, and AI_MODEL.");
+  }
   const response = await fetch(`${config.ai.baseUrl}/chat/completions`, {
     method: "POST",
     headers: {
