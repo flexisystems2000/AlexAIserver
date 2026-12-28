@@ -10,6 +10,7 @@ const db = require("./db/pool");
 const { initializeDatabase } = require("./db/init");
 const supabase = require("./infra/supabase");
 const githubOAuth = require("./infra/github-oauth");
+const legalPages = require("./legal-pages");
 const instabox = require("./infra/instabox");
 const {
   startWhatsApp, stopWhatsApp, requestPairingCode, logoutWhatsApp, getPairingState
@@ -20,6 +21,7 @@ const app = express();
 app.disable("x-powered-by");
 app.use(express.json({ limit: "1mb" }));
 app.use("/api/github", githubOAuth);
+app.use(legalPages);
 app.get("/api/instabox/status", async (_req, res) => {
   try {
     const status = await instabox.getStatus();
