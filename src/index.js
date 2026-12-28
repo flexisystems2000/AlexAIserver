@@ -8,6 +8,7 @@ const pino = require("pino");
 const config = require("./config");
 const db = require("./db/pool");
 const { initializeDatabase } = require("./db/init");
+const supabase = require("./infra/supabase");
 const {
   startWhatsApp, stopWhatsApp, requestPairingCode, logoutWhatsApp, getPairingState
 } = require("./whatsapp/client");
@@ -93,6 +94,18 @@ let server;
 async function boot() {
   await initializeDatabase();
   logger.info("Neon schema initialized.");
+
+  if (supabase.enabled) {
+    try {
+      const result = await supabase.checkConnection();
+      logger.info({ schema: result.schema }, "Supabase integration database connected.");
+    } catch (error) {
+      logger.warn({ err: error }, "Supabase is configured but its Data API connection check failed. Check that the devora schema is exposed in Supabase Data API settings.");
+    }
+  } else {
+    logger.warn("Supabase is not configured. Integration storage is disabled.");
+  }
+
   server = app.listen(config.port, () => logger.info({ port: config.port }, "Devora server listening"));
   await startWhatsApp();
 }
