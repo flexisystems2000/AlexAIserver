@@ -138,7 +138,7 @@ async function createNamedSandbox({ project, name, image, region, timeout = 1800
 async function getNamedSandbox({ project, name }) {
   const projectId = project || config.vercel.projectId;
   if (!projectId) throw new Error("project is required or VERCEL_PROJECT_ID must be configured.");
-  return request("/v2/sandboxes/" + segment(name, "name"), { query: { projectId });
+  return request("/v2/sandboxes/" + segment(name, "name"), { query: { projectId } });
 }
 
 async function stopSandboxSession({ sessionId }) {
