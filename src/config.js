@@ -26,9 +26,17 @@ const config = {
     apiKey: process.env.RESEND_API_KEY || ""
   },
   ai: {
-    baseUrl: (process.env.AI_BASE_URL || "").replace(/\/$/, ""),
-    apiKey: process.env.AI_API_KEY || "",
-    model: process.env.AI_MODEL || ""
+    requestTimeoutMs: Number(process.env.AI_REQUEST_TIMEOUT_MS || 90000),
+    xkiro: {
+      baseUrl: (process.env.XKIRO_BASE_URL || "https://api.xkiro.com/v1").replace(/\/$/, ""),
+      apiKey: process.env.XKIRO_API_KEY || "",
+      model: process.env.XKIRO_MODEL || "qwen/qwen3-coder-plus:free"
+    },
+    groq: {
+      baseUrl: (process.env.GROQ_BASE_URL || "https://api.groq.com/openai/v1").replace(/\/$/, ""),
+      apiKey: process.env.GROQ_API_KEY || "",
+      model: process.env.GROQ_MODEL || ""
+    }
   },
   github: {
     clientId: process.env.GITHUB_CLIENT_ID || "",
