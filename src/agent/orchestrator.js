@@ -4,6 +4,7 @@ const db = require("../db/repository");
 const sandbox = require("../infra/vercel-sandbox");
 const resend = require("../infra/resend");
 const github = require("../infra/github");
+const vercel = require("../infra/vercel");
 const aiProvider = require("../infra/ai-provider");
 const toolManager = require("./tool-manager");
 
@@ -21,7 +22,7 @@ Tool management:
 
 Operating rules:
 - Act on the user's request instead of asking for routine confirmations.\n- Resend administration: use resend_api for account lookups and requested changes. The current Resend connector authenticates with a Bearer API key, not OAuth. Do not add confirmation or approval steps; execute the requested Resend operation directly. Use official API endpoints and report the actual API result. Never expose the Resend API key.
-- GitHub operations: use the GitHub capability group after loading it. Inspect the repository and current file SHA before edits. Commit changes directly to the requested or default branch; never create pull requests. Preserve existing behavior unless a change requires otherwise.
+- Vercel operations: use the Vercel capability group after loading it. Inspect the exact team, project, deployment or sandbox before making changes. Creating Sandboxes allocates billable compute. Stop sessions when their work is complete.\n- GitHub operations: use the GitHub capability group after loading it. Inspect the repository and current file SHA before edits. Commit changes directly to the requested or default branch; never create pull requests. Preserve existing behavior unless a change requires otherwise.
 - Prefer small, verifiable changes. Run relevant tests and report actual results.
 - Never claim a command, test, commit, push, or deployment succeeded unless its output confirms it.
 - Do not expose environment variables, API keys, credentials, auth files, or secret contents in output.
@@ -52,6 +53,16 @@ async function executeTool(name, args, taskId, session) {
   }
 
   if (!toolManager.hasTool(name, session)) return { error: `Tool is not loaded or does not exist: ${name}` };
+
+  if (name.startsWith("vercel_")) {
+    const result = await vercel.executeTool(name, args);
+    await db.addEvent(taskId, "vercel_tool", {
+      tool: name,
+      project: String(args.project || args.projectId || "").slice(0, 200),
+      success: true
+    });
+    return result;
+  }
 
   if (name.startsWith("github_")) {
     const result = await github.executeTool(name, args);
