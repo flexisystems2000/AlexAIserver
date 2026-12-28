@@ -34,6 +34,182 @@ const groups = {
       }
     ]
   },
+  github: {
+    id: "github",
+    name: "GitHub",
+    description: "Operate the connected GitHub account: inspect repositories and files, search code, create and update files, delete files, create branches, inspect commits, and manage issues. Changes are committed directly to the selected branch. Devora does not create pull requests.",
+    keywords: ["github", "repository", "repo", "source", "code", "file", "commit", "branch", "issue", "search", "push", "read", "write", "update", "delete"],
+    examples: ["List repositories and inspect a project", "Read or update source files and commit directly to main", "Create a branch or manage issues"],
+    tools: [
+      {
+        type: "function",
+        function: {
+          name: "github_list_repositories",
+          description: "List repositories accessible to the connected GitHub OAuth account. Use this to identify the correct owner/repository before repository operations.",
+          parameters: { type: "object", properties: {
+            visibility: { type: "string", enum: ["all", "public", "private"] },
+            affiliation: { type: "string" },
+            sort: { type: "string", enum: ["created", "updated", "pushed", "full_name"] },
+            per_page: { type: "integer", minimum: 1, maximum: 100 },
+            page: { type: "integer", minimum: 1 }
+          }, additionalProperties: false }
+        }
+      },
+      {
+        type: "function",
+        function: {
+          name: "github_get_repository",
+          description: "Get repository metadata, default branch, permissions, visibility and repository settings.",
+          parameters: { type: "object", properties: {
+            repository_full_name: { type: "string", description: "owner/repository" }
+          }, required: ["repository_full_name"], additionalProperties: false }
+        }
+      },
+      {
+        type: "function",
+        function: {
+          name: "github_get_file",
+          description: "Read a file's decoded UTF-8 content from a repository and branch/ref. If path is a directory, returns its entries.",
+          parameters: { type: "object", properties: {
+            repository_full_name: { type: "string" },
+            path: { type: "string" },
+            ref: { type: "string", description: "Branch, tag or commit SHA. Defaults to the repository default branch." }
+          }, required: ["repository_full_name", "path"], additionalProperties: false }
+        }
+      },
+      {
+        type: "function",
+        function: {
+          name: "github_get_tree",
+          description: "List repository paths and blob/tree metadata using a branch, tag or commit SHA. Use recursive=true to inspect the whole repository tree.",
+          parameters: { type: "object", properties: {
+            repository_full_name: { type: "string" },
+            tree_sha: { type: "string", description: "Branch or tree SHA; defaults to HEAD." },
+            recursive: { type: "boolean" }
+          }, required: ["repository_full_name"], additionalProperties: false }
+        }
+      },
+      {
+        type: "function",
+        function: {
+          name: "github_put_file",
+          description: "Create or replace a repository file. Creating requires path, content and commit message. Updating an existing file also requires its current SHA from github_get_file. Writes directly to the specified branch, or the default branch when omitted. Do not create a pull request.",
+          parameters: { type: "object", properties: {
+            repository_full_name: { type: "string" },
+            path: { type: "string" },
+            content: { type: "string" },
+            message: { type: "string" },
+            branch: { type: "string" },
+            sha: { type: "string", description: "Current file SHA, required when replacing an existing file." }
+          }, required: ["repository_full_name", "path", "content", "message"], additionalProperties: false }
+        }
+      },
+      {
+        type: "function",
+        function: {
+          name: "github_delete_file",
+          description: "Delete a repository file with a commit. Requires the current file SHA from github_get_file and a commit message.",
+          parameters: { type: "object", properties: {
+            repository_full_name: { type: "string" },
+            path: { type: "string" },
+            message: { type: "string" },
+            branch: { type: "string" },
+            sha: { type: "string" }
+          }, required: ["repository_full_name", "path", "message", "sha"], additionalProperties: false }
+        }
+      },
+      {
+        type: "function",
+        function: {
+          name: "github_create_branch",
+          description: "Create a new branch from an existing branch, tag or commit ref.",
+          parameters: { type: "object", properties: {
+            repository_full_name: { type: "string" },
+            branch_name: { type: "string" },
+            base_ref: { type: "string" }
+          }, required: ["repository_full_name", "branch_name", "base_ref"], additionalProperties: false }
+        }
+      },
+      {
+        type: "function",
+        function: {
+          name: "github_list_commits",
+          description: "List commits for a repository, optionally filtered by branch/ref and file path.",
+          parameters: { type: "object", properties: {
+            repository_full_name: { type: "string" },
+            sha: { type: "string" },
+            path: { type: "string" },
+            per_page: { type: "integer", minimum: 1, maximum: 100 },
+            page: { type: "integer", minimum: 1 }
+          }, required: ["repository_full_name"], additionalProperties: false }
+        }
+      },
+      {
+        type: "function",
+        function: {
+          name: "github_list_issues",
+          description: "List repository issues. Pull requests are excluded from the returned results.",
+          parameters: { type: "object", properties: {
+            repository_full_name: { type: "string" },
+            state: { type: "string", enum: ["open", "closed", "all"] },
+            per_page: { type: "integer", minimum: 1, maximum: 100 },
+            page: { type: "integer", minimum: 1 },
+            labels: { type: "string" }
+          }, required: ["repository_full_name"], additionalProperties: false }
+        }
+      },
+      {
+        type: "function",
+        function: {
+          name: "github_create_issue",
+          description: "Create a GitHub issue in a repository.",
+          parameters: { type: "object", properties: {
+            repository_full_name: { type: "string" },
+            title: { type: "string" },
+            body: { type: "string" },
+            labels: { type: "array", items: { type: "string" } },
+            assignees: { type: "array", items: { type: "string" } }
+          }, required: ["repository_full_name", "title"], additionalProperties: false }
+        }
+      },
+      {
+        type: "function",
+        function: {
+          name: "github_update_issue",
+          description: "Update a GitHub issue's title, body, state, labels or assignees. Only include fields that should change.",
+          parameters: { type: "object", properties: {
+            repository_full_name: { type: "string" },
+            issue_number: { type: "integer" },
+            title: { type: "string" },
+            body: { type: "string" },
+            state: { type: "string", enum: ["open", "closed"] },
+            labels: { type: "array", items: { type: "string" } },
+            assignees: { type: "array", items: { type: "string" } }
+          }, required: ["repository_full_name", "issue_number"], additionalProperties: false }
+        }
+      },
+      {
+        type: "function",
+        function: {
+          name: "github_search_code",
+          description: "Search code across repositories the connected GitHub account can access. Use GitHub search syntax, for example 'repo:owner/name functionName'.",
+          parameters: { type: "object", properties: {
+            query: { type: "string" },
+            per_page: { type: "integer", minimum: 1, maximum: 100 },
+            page: { type: "integer", minimum: 1 }
+          }, required: ["query"], additionalProperties: false }
+        }
+      },
+      {
+        type: "function",
+        function: {
+          name: "github_get_authenticated_user",
+          description: "Get the connected GitHub account identity and profile.",
+          parameters: { type: "object", properties: {}, additionalProperties: false }
+        }
+      }
+    ]
+  },
   resend: {
     id: "resend",
     name: "Resend",
