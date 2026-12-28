@@ -6,6 +6,7 @@ let cachedSandbox = null;
 let cachedMachineId = null;
 
 function sdkOptions() {
+  if (!config.instabox.apiKey) throw new Error("InstaBox is not configured. Set INSTABOX_API_KEY.");
   return { apiKey: config.instabox.apiKey };
 }
 
