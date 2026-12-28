@@ -1,10 +1,10 @@
 # Devora AI Server
 
-Devora is an autonomous developer agent with WhatsApp (Baileys) as its interface, Neon PostgreSQL for persistent memory and WhatsApp authentication, and InstaBox as its isolated coding infrastructure.
+Devora is an autonomous developer agent with WhatsApp (Baileys) as its interface, Neon PostgreSQL for persistent memory and WhatsApp authentication, and Vercel Sandbox as its isolated coding infrastructure.
 
 ## Architecture
 
-WhatsApp Baileys → Devora task orchestrator → tool-capable AI endpoint → InstaBox Linux coding machine.
+WhatsApp Baileys → Devora task orchestrator → tool-capable AI endpoint → Vercel Sandbox isolated Linux microVM.
 
 Neon stores task records, machine metadata, execution events, durable user memory, and encrypted WhatsApp authentication state.
 
@@ -74,7 +74,7 @@ At startup, Devora checks the `devora.integrations` table through the Data API. 
 
 `!devora inspect the project, identify the issue, fix it, and run the tests`
 
-The command currently runs shell tasks inside the InstaBox workspace. Repository cloning and authenticated GitHub operations are the next integration layer. Do not put secrets in prompts or shell output.
+The command currently runs shell tasks inside an on-demand Vercel Sandbox. Repository cloning and authenticated GitHub operations remain a separate integration layer. Repository cloning and authenticated GitHub operations are the next integration layer. Do not put secrets in prompts or shell output.
 
 ## Safety and session lifecycle
 
