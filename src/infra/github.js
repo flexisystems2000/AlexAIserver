@@ -126,8 +126,17 @@ async function getFile({ repository_full_name, path, ref }) {
   return data;
 }
 
-async function getTree({ repository_full_name, tree_sha = "HEAD", recursive = true }) {
-  const result = await request("/repos/" + encodePath(repository(repository_full_name)) + "/git/trees/" + encodeURIComponent(tree_sha), {
+async function getTree({ repository_full_name, tree_sha, recursive = true }) {
+  const repo = repository(repository_full_name);
+  let resolvedSha = String(tree_sha || "").trim();
+  if (!/^[a-f0-9]{40}$/i.test(resolvedSha)) {
+    const branch = !resolvedSha || resolvedSha === "HEAD"
+      ? (await getRepository({ repository_full_name: repo })).default_branch
+      : resolvedSha;
+    const ref = await request("/repos/" + encodePath(repo) + "/git/ref/heads/" + encodePath(branch));
+    resolvedSha = ref.object.sha;
+  }
+  const result = await request("/repos/" + encodePath(repo) + "/git/trees/" + encodeURIComponent(resolvedSha), {
     query: { recursive: recursive ? "1" : "0" }
   });
   if (Array.isArray(result.tree) && result.tree.length > 500) {
