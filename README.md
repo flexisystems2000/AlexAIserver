@@ -10,6 +10,12 @@ Neon stores task records, machine metadata, execution events, durable user memor
 
 Supabase provides a separate integration registry in the `devora` schema. OAuth access and refresh tokens are encrypted with AES-256-GCM before storage. The encryption key is derived from the server-only `WHATSAPP_AUTH_ENCRYPTION_KEY`.
 
+## InstaBox coding infrastructure
+
+Devora talks to InstaBox through its HTTPS API using `Authorization: Bearer <INSTABOX_API_KEY>`. The API adapter uses the `/v1` endpoints to inspect the account, list templates and machines, create a machine, wait for asynchronous lifecycle operations, resume suspended machines, execute commands, and suspend the machine when requested. It reuses the named machine and the machine ID stored in Neon instead of creating a new machine for every task. Coding commands are serialized so concurrent WhatsApp requests do not collide on the same free-tier machine. The dashboard exposes a read-only InstaBox status check at `/api/instabox/status`.
+
+Set `INSTABOX_API_KEY` in Render. The configured template ID must appear as creatable in the account's `/v1/templates` response. Devora reports the available template IDs if the configured one is not available. The API key is sent as a Bearer token and must never be committed or exposed to the browser.
+
 ## GitHub OAuth connection
 
 The GitHub OAuth App callback URL is `https://devora-ai-gtoj.onrender.com/api/github/oauth/callback`. Set `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_CALLBACK_URL`, and `GITHUB_OWNER` in Render. Open `/api/github/oauth/start` to authorize Devora. The callback validates a signed short-lived state and secure cookie, exchanges the authorization code server-side, fetches the GitHub identity, and stores the access token encrypted in `devora.integrations`. Check `/api/github/status` for connection state. This uses an OAuth App, not a PAT. The connection requests `repo,read:user,user:email` scopes. Token refresh and revocation are not yet implemented.
@@ -59,7 +65,9 @@ At startup, Devora checks the `devora.integrations` table through the Data API. 
 - `SUPABASE_SERVICE_ROLE_KEY`: server-only Supabase service-role or secret key.
 - `SUPABASE_SCHEMA`: private Devora schema, normally `devora`.
 - `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_CALLBACK_URL`: GitHub OAuth App settings.
-- `INSTABOX_API_KEY`: InstaBox API key.
+- `INSTABOX_API_KEY`: InstaBox API key (sent as a Bearer token).
+- `INSTABOX_API_URL`: InstaBox API base URL, normally `https://api.instabox.sh`.
+- `INSTABOX_TEMPLATE`: exact creatable template ID returned by InstaBox.
 - `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL`: OpenAI-compatible tool-calling model endpoint.
 
 ## WhatsApp command
@@ -75,4 +83,4 @@ The command currently runs shell tasks inside the InstaBox workspace. Repository
 - Confirmed logout deletes the stored credentials and Signal keys.
 - Graceful server shutdown does not log out WhatsApp or delete credentials.
 
-Devora is an early foundation. Provider-specific OAuth flows, encrypted integration credential storage, repository workspace provisioning, checkpoint/restore orchestration, richer memory retrieval, and broader automated integration tests remain to be implemented.
+Devora is an early foundation. Repository workspace provisioning, authenticated GitHub operations, checkpoint/restore orchestration, richer memory retrieval, and broader automated integration tests remain to be implemented.
