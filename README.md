@@ -24,6 +24,29 @@ Set `VERCEL_CLIENT_ID`, `VERCEL_CLIENT_SECRET`, and `VERCEL_CALLBACK_URL` in Ren
 
 The GitHub OAuth App callback URL is `https://devora-ai-gtoj.onrender.com/api/github/oauth/callback`. Set `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_CALLBACK_URL`, and `GITHUB_OWNER` in Render. Open `/api/github/oauth/start` to authorize Devora. The callback validates a signed short-lived state and secure cookie, exchanges the authorization code server-side, fetches the GitHub identity, and stores the access token encrypted in `devora.integrations`. Check `/api/github/status` for connection state. This uses an OAuth App, not a PAT. The connection requests `repo,read:user,user:email` scopes. Token refresh and revocation are not yet implemented.
 
+## Resend account administration
+
+Devora includes a direct Resend REST API administration tool based on Resend's official OpenAPI specification. The WhatsApp agent can inspect and manage supported account resources without a separate confirmation workflow.
+
+Supported resource groups include:
+
+- Domains: create, list, inspect, update, verify and delete.
+- API keys: create, list, update and revoke.
+- Email sending, batch sending, email inspection, cancellation, receiving and metrics.
+- Templates, audiences, contacts, imports, segments, topics and contact properties.
+- Broadcasts, recipients and clicked-link reports.
+- Webhooks, signing-secret rotation, event inspection, replay and delivery attempts.
+- Automations and runs, events, suppressions, usage and inbox management.
+- Security checks and findings.
+
+The integration calls the official Resend API at `https://api.resend.com`. The agent selects the HTTP method, endpoint, query parameters and JSON body based on the task. Unsupported paths are rejected. Resend's own API permissions and account plan still apply.
+
+Set `RESEND_API_KEY` in Render to connect the account. Alternatively, save the key encrypted in the Supabase `devora.integrations` registry using the Resend credential storage method. The environment variable takes precedence. Never place the key in WhatsApp messages, source control or browser code.
+
+Devora does not add an extra confirmation layer to Resend operations. Requested API operations are executed directly and their actual results are reported.
+
+Official specification: https://github.com/resend/resend-openapi
+
 ## WhatsApp pairing dashboard
 
 Open `/dashboard` on the deployed server. The dashboard is publicly accessible without a password and supports:
