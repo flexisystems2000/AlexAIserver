@@ -11,7 +11,8 @@ const { initializeDatabase } = require("./db/init");
 const supabase = require("./infra/supabase");
 const githubOAuth = require("./infra/github-oauth");
 const legalPages = require("./legal-pages");
-const instabox = require("./infra/instabox");
+const vercelOAuth = require("./infra/vercel-oauth");
+const vercelSandbox = require("./infra/vercel-sandbox");
 const {
   startWhatsApp, stopWhatsApp, requestPairingCode, logoutWhatsApp, getPairingState
 } = require("./whatsapp/client");
@@ -21,18 +22,14 @@ const app = express();
 app.disable("x-powered-by");
 app.use(express.json({ limit: "1mb" }));
 app.use("/api/github", githubOAuth);
-app.get("/api/instabox/status", async (_req, res) => {
-  try {
-    const status = await instabox.getStatus();
-    res.status(status.connected ? 200 : status.configured ? 502 : 503).json(status);
-  } catch (error) {
-    logger.warn({ err: error }, "InstaBox status check failed");
-    res.status(502).json({ configured: true, connected: false, error: error.message });
-  }
+app.use("/api/vercel", vercelOAuth);
+app.get("/api/vercel/sandbox/status", async (_req, res) => {
+  try { const status = await vercelSandbox.status(); res.status(status.connected ? 200 : 503).json(status); }
+  catch (error) { res.status(502).json({ configured: false, connected: false, error: error.message }); }
 });
-app.post("/api/instabox/pause", async (_req, res) => {
-  try { res.json(await instabox.pause()); }
-  catch (error) { logger.warn({ err: error }, "InstaBox pause failed"); res.status(502).json({ error: error.message }); }
+app.post("/api/vercel/sandbox/stop", async (_req, res) => {
+  try { res.json(await vercelSandbox.stop()); }
+  catch (error) { res.status(502).json({ error: error.message }); }
 });
 app.use((_req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
