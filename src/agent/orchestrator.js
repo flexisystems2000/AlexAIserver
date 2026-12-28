@@ -3,6 +3,7 @@ const config = require("../config");
 const db = require("../db/repository");
 const sandbox = require("../infra/vercel-sandbox");
 const resend = require("../infra/resend");
+const github = require("../infra/github");
 const aiProvider = require("../infra/ai-provider");
 const toolManager = require("./tool-manager");
 
@@ -51,6 +52,17 @@ async function executeTool(name, args, taskId, session) {
   }
 
   if (!toolManager.hasTool(name, session)) return { error: `Tool is not loaded or does not exist: ${name}` };
+
+  if (name.startsWith("github_")) {
+    const result = await github.executeTool(name, args);
+    await db.addEvent(taskId, "github_tool", {
+      tool: name,
+      repository: String(args.repository_full_name || "").slice(0, 200),
+      path: String(args.path || "").slice(0, 300),
+      success: true
+    });
+    return result;
+  }
 
   if (name === "resend_api") {
     const result = await resend.request({
