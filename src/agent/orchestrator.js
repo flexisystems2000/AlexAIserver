@@ -1,7 +1,7 @@
 const { randomUUID } = require("node:crypto");
 const config = require("../config");
 const db = require("../db/repository");
-const instabox = require("../infra/instabox");
+const sandbox = require("../infra/vercel-sandbox");
 
 const MAX_TOOL_ROUNDS = 10;
 
@@ -10,7 +10,7 @@ const tools = [
     type: "function",
     function: {
       name: "sandbox_exec",
-      description: "Execute a shell command in Devora's isolated InstaBox coding machine. Use this to inspect files, edit code, run tests, install dependencies, use git, and build projects.",
+      description: "Execute a shell command in Devora's isolated Vercel Sandbox coding machine. Use this to inspect files, edit code, run tests, install dependencies, use git, and build projects.",
       parameters: {
         type: "object",
         properties: {
@@ -26,14 +26,14 @@ const tools = [
     type: "function",
     function: {
       name: "sandbox_pause",
-      description: "Pause the current InstaBox machine after work is complete. Use only after all commands and outputs have been collected.",
+      description: "Pause the current Vercel Sandbox machine after work is complete. Use only after all commands and outputs have been collected.",
       parameters: { type: "object", properties: {}, additionalProperties: false }
     }
   }
 ];
 
 const systemPrompt = `You are Devora, an autonomous software engineering agent operating through WhatsApp.
-You work inside an isolated InstaBox Linux coding machine. The machine is your coding infrastructure.
+You work inside an isolated Vercel Sandbox Linux coding machine. The machine is your coding infrastructure.
 You can inspect repositories, edit files, install dependencies, run tests, diagnose failures, and prepare deployments.
 Persistent task history and memory are stored in Neon PostgreSQL.
 
@@ -90,7 +90,7 @@ async function executeTool(name, args, taskId) {
     if (forbidden.some(pattern => pattern.test(command))) {
       return { blocked: true, reason: "Command blocked by Devora's host-safety policy." };
     }
-    const result = await instabox.run(command, { background: Boolean(args.background) });
+    const result = await sandbox.run(command, { keepAlive: true });
     await db.addEvent(taskId, "sandbox_command", {
       command: command.slice(0, 500),
       exitCode: result.exitCode ?? null,
@@ -105,7 +105,7 @@ async function executeTool(name, args, taskId) {
   }
 
   if (name === "sandbox_pause") {
-    const result = await instabox.pause();
+    const result = await sandbox.stop();
     return result;
   }
 
