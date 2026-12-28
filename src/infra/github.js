@@ -160,9 +160,10 @@ async function listCommits({ repository_full_name, sha, path, per_page = 20, pag
 }
 
 async function listIssues({ repository_full_name, state = "open", per_page = 30, page = 1, labels }) {
-  return request("/repos/" + encodePath(repository(repository_full_name)) + "/issues", {
+  const issues = await request("/repos/" + encodePath(repository(repository_full_name)) + "/issues", {
     query: { state, per_page: Math.min(Math.max(Number(per_page) || 30, 1), 100), page, labels }
   });
+  return Array.isArray(issues) ? issues.filter(item => !item.pull_request) : issues;
 }
 
 async function createIssue({ repository_full_name, title, body, labels, assignees }) {
@@ -192,8 +193,30 @@ async function getAuthenticatedUser() {
   return request("/user");
 }
 
+const toolHandlers = {
+  github_list_repositories: listRepositories,
+  github_get_repository: getRepository,
+  github_get_file: getFile,
+  github_get_tree: getTree,
+  github_put_file: putFile,
+  github_delete_file: deleteFile,
+  github_create_branch: createBranch,
+  github_list_commits: listCommits,
+  github_list_issues: listIssues,
+  github_create_issue: createIssue,
+  github_update_issue: updateIssue,
+  github_search_code: searchCode,
+  github_get_authenticated_user: getAuthenticatedUser
+};
+
+async function executeTool(name, args) {
+  const handler = toolHandlers[name];
+  if (!handler) throw new Error("Unsupported GitHub tool: " + name);
+  return handler(args || {});
+}
+
 module.exports = {
   listRepositories, getRepository, getFile, getTree, putFile, deleteFile,
   createBranch, listCommits, listIssues, createIssue, updateIssue,
-  searchCode, getAuthenticatedUser
+  searchCode, getAuthenticatedUser, executeTool
 };
