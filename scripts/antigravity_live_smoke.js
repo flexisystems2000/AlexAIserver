@@ -170,5 +170,10 @@ async function main() {
 
 main().catch(error => {
   process.stderr.write("ANTIGRAVITY_LIVE_SMOKE_FAILED: " + String(error.message || error).slice(0, 1200) + "\n");
+  if (Array.isArray(error.providerFailures)) {
+    for (const failure of error.providerFailures) {
+      process.stderr.write("ANTIGRAVITY_PROVIDER_FAILURE: " + JSON.stringify(failure).slice(0, 900) + "\n");
+    }
+  }
   process.exitCode = 1;
 });
