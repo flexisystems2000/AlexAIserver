@@ -22,7 +22,7 @@ Model IDs must be currently supported by the respective provider and support the
 - WhatsApp Baileys is hosted by Render.
 - Neon PostgreSQL stores tasks, memory and encrypted WhatsApp authentication.
 - Vercel Sandbox provides isolated coding infrastructure.
-- Supabase stores encrypted third-party integration credentials.
+- Supabase stores encrypted third-party integration credentials and provides the OAuth connection used to authorize Devora against a user's Supabase organizations and projects.
 - GitHub access uses an OAuth App, not a Personal Access Token.
 - Resend integration currently uses its documented Bearer API-key authentication; public third-party OAuth authorization is not documented.
 
@@ -40,7 +40,7 @@ Registered groups currently include:
 - **Resend**: account administration through the official REST API using the configured Bearer API key.
 - **Sandbox**: Devora's own isolated coding runtime through the Vercel Sandbox SDK.
 
-Vercel account operations reuse the encrypted Marketplace OAuth installation stored in Supabase. Short-lived Vercel access tokens are renewed by the existing Vercel OAuth client. The default team and Sandbox project are selected using `VERCEL_TEAM_ID` and `VERCEL_PROJECT_ID`; no additional Vercel environment variables were introduced for the tool group.
+Supabase account access uses the Supabase Management API OAuth 2.0 authorization-code flow with PKCE. Configure a published Supabase OAuth App and set `SUPABASE_OAUTH_CLIENT_ID`, `SUPABASE_OAUTH_CLIENT_SECRET`, and `SUPABASE_OAUTH_CALLBACK_URL` to `https://devora-ai-gtoj.onrender.com/api/supabase/oauth/callback`. Devora stores access and refresh tokens encrypted in its integration registry and refreshes access tokens when needed. The dashboard exposes **Connect Supabase** at `/api/supabase/oauth/start`.\n\nVercel account operations reuse the encrypted Marketplace OAuth installation stored in Supabase. Short-lived Vercel access tokens are renewed by the existing Vercel OAuth client. The default team and Sandbox project are selected using `VERCEL_TEAM_ID` and `VERCEL_PROJECT_ID`; no additional Vercel environment variables were introduced for the tool group.
 
 Creating a Vercel Sandbox allocates billable compute. Persistent named sandboxes can also retain snapshots, which may incur storage charges. Stop sessions when finished and delete named sandboxes only when deletion is explicitly requested.
 
