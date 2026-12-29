@@ -71,10 +71,6 @@ const config = {
     clientSecret: process.env.GITHUB_CLIENT_SECRET || "",
     callbackUrl: process.env.GITHUB_CALLBACK_URL || "",
     owner: process.env.GITHUB_OWNER || ""
-  },
-  whatsapp: {
-    ownerJids: (process.env.WHATSAPP_OWNER_JIDS || "")
-      .split(",").map(x => x.trim()).filter(Boolean)
   }
 };
 
