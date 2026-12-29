@@ -108,6 +108,17 @@ class AntigravityWorkerTests(unittest.TestCase):
         self.assertEqual(request["input"][2]["call_id"], "call_1")
         self.assertEqual(request["input"][2]["result"], {"default_branch": "main"})
 
+    def test_lite_fallback_uses_the_same_hosted_agent(self):
+        request = worker.build_request({
+            **payload(),
+            "model": "gemini-3.5-flash-lite",
+        })
+        self.assertEqual(request["agent"], "antigravity-preview-09-2026")
+        self.assertEqual(request["agent_config"], {
+            "type": "antigravity",
+            "model": "gemini-3.5-flash-lite",
+        })
+
     def test_invalid_thinking_levels_fail_before_client_creation(self):
         for level in ("minimal", "xhigh"):
             with self.subTest(level=level):
