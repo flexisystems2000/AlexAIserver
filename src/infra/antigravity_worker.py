@@ -114,9 +114,9 @@ def build_request(payload: dict[str, Any]) -> dict[str, Any]:
         "system_instruction": "\n\n".join(system_parts),
         "input": steps,
         "tools": function_tools,
-        # Antigravity Interactions accepts thinking_level as a top-level
-        # request field. generation_config is not part of this agent request schema.
-        "extra_body": {"thinking_level": thinking_level},
+        # The google-genai 3.12.0 Interactions API schema documents
+        # thinking_level inside generation_config.
+        "generation_config": {"thinking_level": thinking_level},
     }
     return request
 
@@ -209,7 +209,7 @@ def run_request(payload: dict[str, Any], client_factory=None) -> dict[str, Any]:
             system_instruction=request["system_instruction"],
             input=request["input"],
             tools=request["tools"],
-            extra_body=request["extra_body"],
+            generation_config=request["generation_config"],
         )
         if hasattr(response, "model_dump"):
             response = response.model_dump(mode="json", by_alias=True, exclude_none=True)
