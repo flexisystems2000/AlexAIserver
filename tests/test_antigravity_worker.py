@@ -116,8 +116,13 @@ class AntigravityWorkerTests(unittest.TestCase):
 
     def test_sdk_client_and_interaction_request_configuration(self):
         fake = FakeClient()
+
+        def factory(**kwargs):
+            fake.client_kwargs = kwargs
+            return fake
+
         with patch.dict(os.environ, {"GEMINI_API_KEY": "test-key"}, clear=False):
-            result = worker.run_request(payload(), client_factory=lambda **kwargs: fake)
+            result = worker.run_request(payload(), client_factory=factory)
 
         self.assertTrue(result["ok"])
         self.assertEqual(fake.client_kwargs["api_key"], "test-key")
