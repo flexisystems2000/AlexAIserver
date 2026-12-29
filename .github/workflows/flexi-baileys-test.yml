@@ -1,0 +1,40 @@
+name: Devora Flexi-Baileys integration test
+on:
+  push:
+    branches:
+      - test/flexi-baileys-integration
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Devora with Flexi-Baileys
+        run: npm install --no-audit --no-fund
+      - name: Check Devora source syntax
+        run: npm run check
+      - name: Verify socket and Neon auth API compatibility
+        run: |
+          node <<'NODE'
+          const assert = require('node:assert/strict');
+          const baileys = require('@flexisystems/baileys');
+          for (const name of ['default', 'fetchLatestBaileysVersion', 'DisconnectReason', 'BufferJSON', 'initAuthCreds', 'proto']) {
+            assert.ok(baileys[name] !== undefined, 'Missing export: ' + name);
+          }
+          assert.equal(typeof baileys.default, 'function');
+          assert.equal(typeof baileys.fetchLatestBaileysVersion, 'function');
+          assert.equal(typeof baileys.initAuthCreds, 'function');
+          assert.equal(typeof baileys.BufferJSON.replacer, 'function');
+          assert.equal(typeof baileys.BufferJSON.reviver, 'function');
+          assert.ok(baileys.proto.Message.AppStateSyncKeyData);
+          assert.ok(baileys.DisconnectReason.loggedOut !== undefined);
+          const creds = baileys.initAuthCreds();
+          assert.ok(creds && typeof creds === 'object');
+          const serialized = JSON.stringify({ bytes: Buffer.from([1, 2, 3]) }, baileys.BufferJSON.replacer);
+          const restored = JSON.parse(serialized, baileys.BufferJSON.reviver);
+          assert.deepEqual([...restored.bytes], [1, 2, 3]);
+          console.log('PASS: socket exports, auth primitives, proto types and BufferJSON serialization.');
+          NODE
