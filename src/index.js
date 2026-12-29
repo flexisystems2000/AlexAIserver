@@ -20,7 +20,7 @@ const {
 
 const logger = pino({ level: config.logLevel });
 
-// Baileys 6 can reject its internal group-message retry request when WhatsApp
+// Baileys can reject its internal group-message retry request when WhatsApp
 // has no usable Signal session for a sender. This specific rejection is emitted
 // from Baileys' detached retry handler and otherwise becomes an unhandled
 // rejection that terminates Node. Contain only this known retry failure;
