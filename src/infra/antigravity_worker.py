@@ -85,12 +85,14 @@ def build_request(payload: dict[str, Any]) -> dict[str, Any]:
             call_id = str(message.get("tool_call_id") or "")
             if not call_id:
                 raise ValueError("Tool results require tool_call_id.")
-            steps.append({
+            result_step = {
                 "type": "function_result",
                 "call_id": call_id,
-                "name": call_names.get(call_id),
                 "result": _json_value(content),
-            })
+            }
+            if call_names.get(call_id):
+                result_step["name"] = call_names[call_id]
+            steps.append(result_step)
 
     function_tools = []
     for tool in payload.get("tools") or []:
