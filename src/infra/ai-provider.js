@@ -13,7 +13,7 @@ function estimatePromptTokens(messages, tools) {
   return Math.ceil(Buffer.byteLength(payload, "utf8") / 3.5);
 }
 
-function compactMessages(messages) {
+function compactMessages(messages, tools) {
   // Keep the newest tool evidence and preserve every tool_call_id pairing.
   let remainingToolChars = MAX_TOOL_HISTORY_CHARS;
   const output = messages.map(message => ({ ...message }));
@@ -41,7 +41,7 @@ function compactMessages(messages) {
     }
   }
 
-  const estimate = estimatePromptTokens(output, []);
+  const estimate = estimatePromptTokens(output, tools);
   if (estimate > MAX_PROMPT_TOKENS) {
     let excess = estimate - MAX_PROMPT_TOKENS;
     for (let i = 0; i < output.length && excess > 0; i++) {
@@ -131,7 +131,7 @@ async function tryProvider(provider, messages, tools, failures) {
 
 async function askModel(messages, tools) {
   const failures = [];
-  const boundedMessages = compactMessages(messages);
+  const boundedMessages = compactMessages(messages, tools);
   const promptTokens = estimatePromptTokens(boundedMessages, tools);
   if (promptTokens > MAX_PROMPT_TOKENS) {
     throw new Error("Prompt remains above Devora's " + MAX_PROMPT_TOKENS +
