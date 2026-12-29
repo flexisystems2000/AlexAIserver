@@ -59,7 +59,7 @@ const config = {
     },
     antigravity: {
       apiKey: process.env.GEMINI_API_KEY || "",
-      thinkingLevel: process.env.ANTIGRAVITY_THINKING_LEVEL || "medium",
+      agentModel: process.env.ANTIGRAVITY_AGENT_MODEL || "gemini-3.8-flash",
       maxRetries: Number(process.env.ANTIGRAVITY_MAX_RETRIES || 2)
     }
   },
