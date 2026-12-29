@@ -49,3 +49,11 @@ Relevant Vercel API references:
 - [Deployments API](https://vercel.com/docs/rest-api/deployments)
 - [Project domains API](https://vercel.com/docs/rest-api/projects/add-a-domain-to-a-project)
 - [Sandbox API](https://vercel.com/docs/rest-api/sandboxes)
+
+## Supabase Management tools
+
+Devora uses the connected Supabase OAuth grant for Management API operations. The dynamically loaded `supabase` capability group provides organization and project discovery, project health, Edge Function listing, and SQL execution.
+
+The OAuth app should grant only the permissions needed by the workflows you intend to use. For the current tools, configure **Organizations: Read**, **Projects: Read**, **Database: Read and Write** (for SQL execution), and **Edge Functions: Read**. After changing OAuth app scopes, reconnect Supabase from the dashboard so the stored grant receives the new permissions.
+
+Management API requests use the OAuth access token and respect Supabase's scope enforcement. The separate service-role key is not used to administer connected customer projects.
