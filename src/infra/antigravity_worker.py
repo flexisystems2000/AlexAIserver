@@ -6,6 +6,7 @@ import json
 import os
 import re
 import sys
+import time
 from typing import Any
 
 from google import genai
@@ -13,7 +14,6 @@ from google.genai import types
 from google.genai.errors import APIError
 
 AGENT = "antigravity-preview-09-2026"
-ALLOWED_THINKING_LEVELS = {"low", "medium", "high"}
 REQUIRED_SDK_VERSION = "3.12.0"
 
 
@@ -34,12 +34,6 @@ def _json_value(value: str) -> Any:
 
 def build_request(payload: dict[str, Any]) -> dict[str, Any]:
     """Translate Devora's OpenAI-style transcript and tools into Interactions steps."""
-    thinking_level = str(payload.get("thinking_level") or "medium").lower()
-    if thinking_level not in ALLOWED_THINKING_LEVELS:
-        raise ValueError(
-            "ANTIGRAVITY_THINKING_LEVEL must be one of: low, medium, high."
-        )
-
     system_parts: list[str] = []
     steps: list[dict[str, Any]] = []
     call_names: dict[str, str] = {}
@@ -104,9 +98,14 @@ def build_request(payload: dict[str, Any]) -> dict[str, Any]:
             declaration["parameters"] = function["parameters"]
         function_tools.append(declaration)
 
+    model = str(payload.get("model") or os.environ.get("ANTIGRAVITY_AGENT_MODEL") or "gemini-3.8-flash").strip()
+    if not model:
+        raise ValueError("ANTIGRAVITY_AGENT_MODEL must not be empty.")
+
     request: dict[str, Any] = {
         "agent": AGENT,
         "environment": "remote",
+        "agent_config": {"type": "antigravity", "model": model},
         "system_instruction": "\n\n".join(system_parts),
         "input": steps,
         "tools": function_tools,
@@ -259,12 +258,6 @@ def _error_payload(exc: Exception, api_key: str | None) -> dict[str, Any]:
     }
 
 def run_request(payload: dict[str, Any], client_factory=None) -> dict[str, Any]:
-    thinking_level = str(payload.get("thinking_level") or "medium").lower()
-    if thinking_level not in ALLOWED_THINKING_LEVELS:
-        raise ValueError(
-            "ANTIGRAVITY_THINKING_LEVEL must be one of: low, medium, high."
-        )
-
     installed = importlib.metadata.version("google-genai")
     if installed != REQUIRED_SDK_VERSION:
         raise RuntimeError(
@@ -280,7 +273,7 @@ def run_request(payload: dict[str, Any], client_factory=None) -> dict[str, Any]:
     client = factory(
         api_key=api_key,
         http_options={
-            "api_version": "v1beta1",
+            "api_version": "v1beta",
             # Disable SDK retries so Devora can distinguish exhausted quota
             # from transient 429s and apply its own bounded retry policy.
             "retry_options": {"attempts": 1},
@@ -290,6 +283,8 @@ def run_request(payload: dict[str, Any], client_factory=None) -> dict[str, Any]:
         response = client.interactions.create(
             agent=request["agent"],
             environment=request["environment"],
+            agent_config=request["agent_config"],
+            background=True,
             system_instruction=request["system_instruction"],
             input=request["input"],
             tools=request["tools"],
@@ -298,6 +293,15 @@ def run_request(payload: dict[str, Any], client_factory=None) -> dict[str, Any]:
             response = response.model_dump(mode="json", by_alias=True, exclude_none=True)
         if not isinstance(response, dict):
             raise RuntimeError("Interactions API returned an unexpected response shape.")
+        deadline = time.monotonic() + float(payload.get("poll_timeout_seconds") or 80)
+        while response.get("status") in {"queued", "in_progress", "running"}:
+            if time.monotonic() >= deadline:
+                raise TimeoutError("Antigravity background interaction polling timed out.")
+            time.sleep(1.0)
+            current = client.interactions.get(id=response["id"])
+            response = current.model_dump(mode="json", by_alias=True, exclude_none=True) if hasattr(current, "model_dump") else current
+            if not isinstance(response, dict):
+                raise RuntimeError("Interactions API polling returned an unexpected response shape.")
         return {
             "ok": True,
             "interaction": response,
