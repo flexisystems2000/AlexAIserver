@@ -144,6 +144,14 @@ def _error_payload(exc: Exception, api_key: str | None) -> dict[str, Any]:
 
     details = getattr(exc, "details", None)
     if not isinstance(details, (dict, list)):
+        body = getattr(exc, "body", None)
+        if isinstance(body, str):
+            try:
+                body = json.loads(body)
+            except (TypeError, ValueError):
+                body = None
+        details = body if isinstance(body, (dict, list)) else None
+    if not isinstance(details, (dict, list)):
         data = getattr(exc, "data", None)
         details = data if isinstance(data, (dict, list)) else None
 
