@@ -198,7 +198,11 @@ class AntigravityWorkerTests(unittest.TestCase):
             "type": "antigravity",
             "model": "gemini-3.8-flash",
         })
-        self.assertEqual(fake.interactions.kwargs["generation_config"], {"thinking_level": "medium"})
+        self.assertNotIn("generation_config", fake.interactions.kwargs)
+        self.assertEqual(
+            fake.interactions.kwargs["extra_body"],
+            {"generation_config": {"thinking_level": "medium"}},
+        )
         self.assertTrue(fake.closed)
 
 
