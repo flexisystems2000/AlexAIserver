@@ -22,6 +22,65 @@ let latestPairingCode = null;
 let lastConnectionError = null;
 let socketReadyPromise = null;
 
+// Keep a bounded, short-lived deduplication cache across notify/append upserts.
+// Append events can contain recently synced messages, so only recent append
+// messages are eligible for command processing.
+const processedMessageIds = new Map();
+const MESSAGE_DEDUPE_TTL_MS = 10 * 60 * 1000;
+const APPEND_MAX_AGE_MS = 5 * 60 * 1000;
+const APPEND_MAX_FUTURE_MS = 60 * 1000;
+
+function messageTimestampMs(message) {
+  const value = message?.messageTimestamp;
+  if (value == null) return null;
+  let seconds;
+  try {
+    seconds = typeof value === "number" ? value
+      : typeof value === "string" ? Number(value)
+      : typeof value.toNumber === "function" ? value.toNumber()
+      : Number(value);
+  } catch {
+    return null;
+  }
+  return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : null;
+}
+
+function shouldProcessUpsertMessage(message, type) {
+  const id = message?.key?.id;
+  const now = Date.now();
+
+  for (const [messageId, seenAt] of processedMessageIds) {
+    if (now - seenAt > MESSAGE_DEDUPE_TTL_MS) processedMessageIds.delete(messageId);
+  }
+
+  if (type === "append") {
+    const timestamp = messageTimestampMs(message);
+    if (timestamp == null || timestamp < now - APPEND_MAX_AGE_MS ||
+        timestamp > now + APPEND_MAX_FUTURE_MS) {
+      logger.info({ messageId: id || null, timestampMs: timestamp, ageMs: timestamp == null ? null : now - timestamp },
+        "WhatsApp append message ignored: outside recent-message window");
+      return false;
+    }
+  }
+
+  if (!id) {
+    logger.warn({ type, jid: message?.key?.remoteJid || null },
+      "WhatsApp message ignored: missing message ID, cannot safely deduplicate");
+    return false;
+  }
+  if (processedMessageIds.has(id)) {
+    logger.info({ messageId: id, type }, "Duplicate WhatsApp message ignored");
+    return false;
+  }
+
+  processedMessageIds.set(id, now);
+  if (processedMessageIds.size > 5000) {
+    const oldestId = processedMessageIds.keys().next().value;
+    processedMessageIds.delete(oldestId);
+  }
+  return true;
+}
+
 function extractText(message) {
   const m = message.message || {};
   return m.conversation || m.extendedTextMessage?.text ||
@@ -198,13 +257,16 @@ async function startWhatsApp() {
     currentSocket.ev.on("messages.upsert", ({ messages = [], type }) => {
       logger.info({ type, count: messages.length, socketIsCurrent: socket === currentSocket },
         "WhatsApp messages.upsert event received");
-      if (socket !== currentSocket || type !== "notify") {
+      if (socket !== currentSocket || !["notify", "append"].includes(type)) {
         logger.debug({ type, count: messages.length }, "WhatsApp upsert batch ignored");
         return;
       }
 
-      // Dispatch each message independently so a slow AI task cannot block later messages.
+      // notify carries live messages; append can carry recently synced messages.
+      // Restrict append to a short timestamp window and deduplicate both event types
+      // so a command cannot run twice when Baileys emits it through both paths.
       for (const message of messages) {
+        if (!shouldProcessUpsertMessage(message, type)) continue;
         void handleMessage(message).catch(error => {
           logger.error({ err: error, messageId: message?.key?.id || null },
             "WhatsApp message handler failed");
