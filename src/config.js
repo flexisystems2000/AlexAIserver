@@ -58,10 +58,10 @@ const config = {
       apiKey: process.env.OPENROUTER_API_KEY || "",
       models: legacyModelList("OPENROUTER_MODEL", "OPENROUTER_FALLBACK_MODELS")
     },
-    gemini: {
-      baseUrl: (process.env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com/v1beta/openai").replace(/\/$/, ""),
+    antigravity: {
       apiKey: process.env.GEMINI_API_KEY || "",
-      models: legacyModelList("GEMINI_MODEL", "GEMINI_FALLBACK_MODELS")
+      thinkingLevel: process.env.ANTIGRAVITY_THINKING_LEVEL || "medium",
+      maxRetries: Number(process.env.ANTIGRAVITY_MAX_RETRIES || 2)
     },
     groq: {
       baseUrl: (process.env.GROQ_BASE_URL || "https://api.groq.com/openai/v1").replace(/\/$/, ""),
