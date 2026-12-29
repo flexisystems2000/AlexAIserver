@@ -2,10 +2,60 @@
 
 const config = require("../config");
 
+const MAX_TOOL_HISTORY_CHARS = 42000;
+const MAX_SINGLE_TOOL_CHARS = 9000;
+const MAX_MESSAGE_CONTENT_CHARS = 16000;
+const MAX_PROMPT_TOKENS = 60000;
+
 function estimatePromptTokens(messages, tools) {
   // Conservative heuristic, not a provider tokenizer. Includes tool schemas and message metadata.
   const payload = JSON.stringify({ messages, tools: tools || [] });
   return Math.ceil(Buffer.byteLength(payload, "utf8") / 3.5);
+}
+
+function compactMessages(messages) {
+  // Keep the newest tool evidence and preserve every tool_call_id pairing.
+  let remainingToolChars = MAX_TOOL_HISTORY_CHARS;
+  const output = messages.map(message => ({ ...message }));
+  for (let i = output.length - 1; i >= 0; i--) {
+    const message = output[i];
+    if (message.role === "tool" && typeof message.content === "string") {
+      const originalLength = message.content.length;
+      const allowance = Math.min(MAX_SINGLE_TOOL_CHARS, remainingToolChars);
+      if (originalLength > allowance) {
+        message.content = allowance > 0
+          ? message.content.slice(0, allowance) + "\n[Tool output shortened; original length " + originalLength + " characters.]"
+          : "[Earlier tool output omitted; original length " + originalLength + " characters.]";
+      }
+      remainingToolChars = Math.max(0, remainingToolChars - Math.min(originalLength, allowance));
+    } else if (typeof message.content === "string" && message.content.length > MAX_MESSAGE_CONTENT_CHARS) {
+      message.content = message.content.slice(0, MAX_MESSAGE_CONTENT_CHARS) +
+        "\n[Message shortened; original length " + message.content.length + " characters.]";
+    }
+    if (Array.isArray(message.tool_calls)) {
+      message.tool_calls = message.tool_calls.map(call => {
+        const args = call.function?.arguments;
+        if (typeof args !== "string" || args.length <= 12000) return call;
+        return { ...call, function: { ...call.function, arguments: args.slice(0, 12000) + "\n[Tool arguments shortened.]" } };
+      });
+    }
+  }
+
+  const estimate = estimatePromptTokens(output, []);
+  if (estimate > MAX_PROMPT_TOKENS) {
+    let excess = estimate - MAX_PROMPT_TOKENS;
+    for (let i = 0; i < output.length && excess > 0; i++) {
+      const message = output[i];
+      if (message.role !== "tool" || typeof message.content !== "string") continue;
+      const before = message.content.length;
+      const remove = Math.min(before, Math.ceil(excess * 3.5));
+      message.content = remove >= before
+        ? "[Tool output omitted to fit Devora's context budget.]"
+        : message.content.slice(0, before - remove) + "\n[Tool output trimmed to fit context budget.]";
+      excess -= Math.ceil((before - message.content.length) / 3.5);
+    }
+  }
+  return output;
 }
 
 function isFallbackWorthy(error) {
@@ -81,7 +131,13 @@ async function tryProvider(provider, messages, tools, failures) {
 
 async function askModel(messages, tools) {
   const failures = [];
-  const promptTokens = estimatePromptTokens(messages, tools);
+  const boundedMessages = compactMessages(messages);
+  const promptTokens = estimatePromptTokens(boundedMessages, tools);
+  if (promptTokens > MAX_PROMPT_TOKENS) {
+    throw new Error("Prompt remains above Devora's " + MAX_PROMPT_TOKENS +
+      "-token safety budget after compaction (" + promptTokens +
+      " estimated tokens). Narrow the tool query or reduce loaded tool schemas.");
+  }
   const largePrompt = promptTokens >= config.ai.largePromptThreshold;
   const smallEnoughForGroq = promptTokens < config.ai.groqMaxPromptTokens;
 
@@ -98,7 +154,7 @@ async function askModel(messages, tools) {
   if (smallEnoughForGroq) route.push(groq);
 
   for (const provider of route) {
-    const result = await tryProvider(provider, messages, tools, failures);
+    const result = await tryProvider(provider, boundedMessages, tools, failures);
     if (result) return { ...result, estimatedPromptTokens: promptTokens, largePrompt };
   }
 
@@ -109,4 +165,4 @@ async function askModel(messages, tools) {
   throw error;
 }
 
-module.exports = { askModel, estimatePromptTokens };
+module.exports = { askModel, estimatePromptTokens, compactMessages };
