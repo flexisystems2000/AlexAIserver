@@ -128,26 +128,71 @@ def _redact(value: Any, api_key: str | None) -> str:
 
 
 def _error_payload(exc: Exception, api_key: str | None) -> dict[str, Any]:
-    response = getattr(exc, "response", None)
-    status_code = getattr(response, "status_code", None)
-    if status_code is None:
-        candidate = getattr(exc, "code", None)
-        status_code = candidate if isinstance(candidate, int) else None
+    """Extract useful HTTP diagnostics across google-genai exception variants."""
+    exception_state = {}
+    try:
+        exception_state = vars(exc)
+    except (TypeError, AttributeError):
+        exception_state = {}
 
-    details = getattr(exc, "details", None)
-    if not isinstance(details, (dict, list)):
-        body = getattr(exc, "body", None)
-        if isinstance(body, str):
-            try:
-                body = json.loads(body)
-            except (TypeError, ValueError):
-                body = None
-        details = body if isinstance(body, (dict, list)) else None
-    if not isinstance(details, (dict, list)):
-        data = getattr(exc, "data", None)
-        details = data if isinstance(data, (dict, list)) else None
+    response = None
+    for attr in ("response", "_response", "http_response", "_http_response"):
+        candidate = getattr(exc, attr, None)
+        if candidate is not None:
+            response = candidate
+            break
 
+    status_code = None
+    for candidate in (
+        getattr(response, "status_code", None) if response is not None else None,
+        getattr(response, "status", None) if response is not None else None,
+        getattr(exc, "status_code", None),
+        getattr(exc, "code", None),
+    ):
+        try:
+            parsed = int(candidate)
+            if 100 <= parsed <= 599:
+                status_code = parsed
+                break
+        except (TypeError, ValueError):
+            continue
+
+    details = None
     raw_body = None
+    body_candidates = []
+    for source in (response, exc):
+        if source is None:
+            continue
+        for attr in ("text", "content", "_content", "body", "_body", "data"):
+            try:
+                candidate = getattr(source, attr, None)
+                if callable(candidate):
+                    candidate = candidate()
+            except Exception:
+                continue
+            if isinstance(candidate, bytes):
+                candidate = candidate.decode("utf-8", errors="replace")
+            if isinstance(candidate, str) and candidate.strip():
+                body_candidates.append(candidate)
+                try:
+                    parsed = json.loads(candidate)
+                    if isinstance(parsed, (dict, list)):
+                        details = parsed
+                        break
+                except (TypeError, ValueError):
+                    pass
+            elif isinstance(candidate, (dict, list)) and details is None:
+                details = candidate
+        if details is not None:
+            break
+
+    if details is None:
+        for attr in ("details", "data"):
+            candidate = getattr(exc, attr, None)
+            if isinstance(candidate, (dict, list)):
+                details = candidate
+                break
+
     if response is not None:
         try:
             raw_body = getattr(response, "text", None)
@@ -155,24 +200,8 @@ def _error_payload(exc: Exception, api_key: str | None) -> dict[str, Any]:
                 raw_body = raw_body()
         except Exception:
             raw_body = None
-        if details is None:
-            try:
-                details = response.json()
-            except Exception:
-                details = None
-
-    if details is None:
-        for attr in ("body", "data", "content"):
-            candidate = getattr(exc, attr, None)
-            if isinstance(candidate, bytes):
-                candidate = candidate.decode("utf-8", errors="replace")
-            if isinstance(candidate, str) and candidate.strip():
-                raw_body = raw_body or candidate
-                try:
-                    details = json.loads(candidate)
-                except (TypeError, ValueError):
-                    pass
-                break
+    if not raw_body and body_candidates:
+        raw_body = body_candidates[0]
 
     reason = getattr(exc, "status", None)
     message = getattr(exc, "message", None) or str(exc)
@@ -182,26 +211,32 @@ def _error_payload(exc: Exception, api_key: str | None) -> dict[str, Any]:
         message = error_data.get("message") or message
 
     headers = {}
-    if response is not None:
-        response_headers = getattr(response, "headers", {}) or {}
-        for key in ("content-type", "x-request-id", "x-goog-request-id", "date"):
-            try:
-                value = response_headers.get(key)
-            except Exception:
-                value = None
-            if value:
-                headers[key] = _redact(value, api_key)
+    response_headers = getattr(response, "headers", {}) if response is not None else {}
+    for key in ("content-type", "x-request-id", "x-goog-request-id", "date", "server"):
+        try:
+            value = response_headers.get(key)
+        except Exception:
+            value = None
+        if value:
+            headers[key] = _redact(value, api_key)
 
     diagnostic = details if details is not None else raw_body
+    if isinstance(diagnostic, (dict, list)):
+        diagnostic = json.dumps(diagnostic, ensure_ascii=False)
+    qualified_type = type(exc).__module__ + "." + type(exc).__name__
     return {
-        "status": int(status_code) if status_code is not None else 0,
+        "status": status_code or 0,
         "reason": _redact(reason, api_key),
         "message": _redact(message, api_key),
-        "response_body": _redact(json.dumps(diagnostic, ensure_ascii=False) if isinstance(diagnostic, (dict, list)) else diagnostic, api_key) if diagnostic is not None else "",
+        "response_body": _redact(diagnostic, api_key) if diagnostic is not None else "",
         "response_headers": headers,
-        "exception_type": type(exc).__name__,
+        "exception_type": qualified_type,
+        "exception_attributes": sorted(str(key) for key in exception_state.keys())[:40],
+        "response_type": (
+            type(response).__module__ + "." + type(response).__name__
+            if response is not None else ""
+        ),
     }
-
 
 def run_request(payload: dict[str, Any], client_factory=None) -> dict[str, Any]:
     thinking_level = str(payload.get("thinking_level") or "medium").lower()
