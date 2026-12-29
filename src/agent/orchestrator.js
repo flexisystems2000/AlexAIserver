@@ -187,10 +187,21 @@ async function runTask({ instruction, requesterJid, whatsappJid, repository }) {
         } catch (error) {
           result = { error: error.message };
         }
+        // Bound tool responses before they enter the conversation. SQL and
+        // management APIs can return huge payloads that exhaust model context.
+        let toolContent;
+        try { toolContent = JSON.stringify(result); }
+        catch { toolContent = JSON.stringify({ error: "Tool result could not be serialized." }); }
+        const MAX_TOOL_RESULT_CHARS = 12000;
+        if (toolContent.length > MAX_TOOL_RESULT_CHARS) {
+          toolContent = toolContent.slice(0, MAX_TOOL_RESULT_CHARS) +
+            "\n[Tool result truncated by Devora: " + toolContent.length +
+            " characters total. Narrow the query to inspect omitted data.]";
+        }
         messages.push({
           role: "tool",
           tool_call_id: call.id,
-          content: JSON.stringify(result)
+          content: toolContent
         });
       }
     }
