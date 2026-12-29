@@ -18,6 +18,31 @@ const {
 } = require("./whatsapp/client");
 
 const logger = pino({ level: config.logLevel });
+
+// Baileys 6 can reject its internal group-message retry request when WhatsApp
+// has no usable Signal session for a sender. This specific rejection is emitted
+// from Baileys' detached retry handler and otherwise becomes an unhandled
+// rejection that terminates Node. Contain only this known retry failure;
+// unrelated unhandled rejections still fail loudly.
+process.on("unhandledRejection", reason => {
+  const message = reason?.message || String(reason);
+  const stack = reason?.stack || "";
+  const isBaileysRetryFailure =
+    message === "bad-request" &&
+    stack.includes("sendRetryRequest") &&
+    stack.includes("sendPeerDataOperationMessage") &&
+    stack.includes("assertSessions");
+
+  if (isBaileysRetryFailure) {
+    logger.warn({ err: reason }, "WhatsApp rejected a Baileys message-retry request; keeping Devora online.");
+    return;
+  }
+
+  logger.fatal({ err: reason }, "Unhandled promise rejection; terminating to avoid running in an unknown state.");
+  setImmediate(() => {
+    throw reason instanceof Error ? reason : new Error(String(reason));
+  });
+});
 const app = express();
 app.disable("x-powered-by");
 app.use(express.json({ limit: "1mb" }));
