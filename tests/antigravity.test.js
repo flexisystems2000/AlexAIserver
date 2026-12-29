@@ -119,3 +119,18 @@ test("hosted-agent worker payload selects a model without thinking configuration
   assert.equal(received.model, "gemini-3.8-flash");
   assert.equal(Object.hasOwn(received, "thinking_level"), false);
 });
+
+
+test("passes the dedicated Antigravity timeout to the hosted-agent worker", async () => {
+  let workerOptions;
+  await askModel([], [], {
+    apiKey: "present",
+    agentModel: "gemini-3.8-flash",
+    requestTimeoutMs: 300000,
+    worker: async (_payload, options) => {
+      workerOptions = options;
+      return { ok: true, interaction: { status: "completed", output_text: "Ready", steps: [] } };
+    }
+  });
+  assert.equal(workerOptions.timeoutMs, 300000);
+});
