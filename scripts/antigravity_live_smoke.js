@@ -172,7 +172,17 @@ main().catch(error => {
   process.stderr.write("ANTIGRAVITY_LIVE_SMOKE_FAILED: " + String(error.message || error).slice(0, 1200) + "\n");
   if (Array.isArray(error.providerFailures)) {
     for (const failure of error.providerFailures) {
-      process.stderr.write("ANTIGRAVITY_PROVIDER_FAILURE: " + JSON.stringify(failure).slice(0, 900) + "\n");
+      const diagnostic = {
+        provider: failure.provider,
+        model: failure.model,
+        status: failure.status,
+        reason: failure.reason,
+        message: failure.message,
+        exception_type: failure.exception_type,
+        response_body: failure.response_body,
+        response_headers: failure.response_headers
+      };
+      process.stderr.write("ANTIGRAVITY_PROVIDER_FAILURE: " + JSON.stringify(diagnostic).slice(0, 3500) + "\n");
     }
   }
   process.exitCode = 1;
