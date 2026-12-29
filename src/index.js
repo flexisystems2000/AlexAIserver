@@ -9,6 +9,7 @@ const config = require("./config");
 const db = require("./db/pool");
 const { initializeDatabase } = require("./db/init");
 const supabase = require("./infra/supabase");
+const supabaseOAuth = require("./infra/supabase-oauth");
 const githubOAuth = require("./infra/github-oauth");
 const legalPages = require("./legal-pages");
 const vercelOAuth = require("./infra/vercel-oauth");
@@ -47,6 +48,7 @@ const app = express();
 app.disable("x-powered-by");
 app.use(express.json({ limit: "1mb" }));
 app.use("/api/github", githubOAuth);
+app.use("/api/supabase", supabaseOAuth);
 app.use("/api/vercel", vercelOAuth);
 app.get("/api/vercel/sandbox/status", async (_req, res) => {
   try { const status = await vercelSandbox.status(); res.status(status.connected ? 200 : 503).json(status); }
