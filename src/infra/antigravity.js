@@ -70,13 +70,13 @@ function runWorker(payload, options = {}) {
     child.on("close", code => {
       if (settled) return;
       if (code !== 0) {
-        finishReject(Object.assign(new Error("Antigravity worker exited unexpectedly: " + stderr.slice(-800)), { status: 0 }));
+        finishReject(Object.assign(new Error("Antigravity worker exited unexpectedly."), { status: 0 }));
         return;
       }
       let result;
       try { result = JSON.parse(stdout); }
       catch {
-        finishReject(Object.assign(new Error("Antigravity worker returned invalid JSON: " + stderr.slice(-800)), { status: 502 }));
+        finishReject(Object.assign(new Error("Antigravity worker returned invalid JSON."), { status: 502 }));
         return;
       }
       if (!result.ok) {
