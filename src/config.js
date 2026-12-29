@@ -47,6 +47,10 @@ const config = {
   ai: {
     requestTimeoutMs: Number(process.env.AI_REQUEST_TIMEOUT_MS || 90000),
     largePromptThreshold: Number(process.env.AI_LARGE_PROMPT_THRESHOLD || 18000),
+    modelTeam: {
+      enabled: !["0", "false", "off", "no"].includes(String(process.env.AI_MODEL_TEAM_ENABLED || "true").toLowerCase()),
+      minimumScore: Math.max(1, Number(process.env.AI_MODEL_TEAM_MINIMUM_SCORE || 2))
+    },
     xkiro: {
       baseUrl: (process.env.XKIRO_BASE_URL || "https://api.xkiro.com/v1").replace(/\/$/, ""),
       apiKey: process.env.XKIRO_API_KEY || "",
