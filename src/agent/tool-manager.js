@@ -75,7 +75,8 @@ const groups = {
           name: "github_list_repositories",
           description: "List repositories accessible to the connected GitHub OAuth account. Use this to identify the correct owner/repository before repository operations.",
           parameters: { type: "object", properties: {
-            visibility: { type: "string", enum: ["all", "public", "private"] },
+            // Always include all repository visibilities. Removing this model-supplied enum
+            // avoids malformed enum values from tool-call providers.
             affiliation: { type: "string" },
             sort: { type: "string", enum: ["created", "updated", "pushed", "full_name"] },
             per_page: { type: "integer", minimum: 1, maximum: 100 },
