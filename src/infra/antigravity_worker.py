@@ -310,18 +310,25 @@ def run_request(payload: dict[str, Any], client_factory=None) -> dict[str, Any]:
         },
     )
     try:
-        response = client.interactions.create(
-            agent=request["agent"],
-            environment=request["environment"],
-            agent_config=request["agent_config"],
-            **({"previous_interaction_id": request["previous_interaction_id"]} if request.get("previous_interaction_id") else {}),
-            background=True,
-            system_instruction=request["system_instruction"],
-            input=request["input"],
-            tools=request["tools"],
-        )
-        if hasattr(response, "model_dump"):
-            response = response.model_dump(mode="json", by_alias=True, exclude_none=True)
+        resume_interaction_id = str(payload.get("interaction_id") or "").strip()
+        if resume_interaction_id:
+            # A background interaction may outlive one polling window. Resume
+            # polling the same Google interaction rather than creating a
+            # duplicate continuation from the same previous_interaction_id.
+            current = client.interactions.get(id=resume_interaction_id)
+            response = current.model_dump(mode="json", by_alias=True, exclude_none=True) if hasattr(current, "model_dump") else current
+        else:
+            created = client.interactions.create(
+                agent=request["agent"],
+                environment=request["environment"],
+                agent_config=request["agent_config"],
+                **({"previous_interaction_id": request["previous_interaction_id"]} if request.get("previous_interaction_id") else {}),
+                background=True,
+                system_instruction=request["system_instruction"],
+                input=request["input"],
+                tools=request["tools"],
+            )
+            response = created.model_dump(mode="json", by_alias=True, exclude_none=True) if hasattr(created, "model_dump") else created
         if not isinstance(response, dict):
             raise RuntimeError("Interactions API returned an unexpected response shape.")
         started_at = time.monotonic()
