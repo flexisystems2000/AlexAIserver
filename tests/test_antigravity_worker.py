@@ -298,6 +298,16 @@ class AntigravityWorkerTests(unittest.TestCase):
         self.assertEqual(fake.interactions.get_ids, ["interaction_resume"])
         self.assertEqual(fake.interactions.create_calls, 0)
 
+    def test_error_payload_preserves_full_interaction_id_for_resume(self):
+        class TimeoutErrorWithInteraction(TimeoutError):
+            interaction_status = "in_progress"
+            interaction_id = "v1_" + "x" * 90
+            poll_count = 49
+            elapsed_seconds = 240.2
+
+        result = worker._error_payload(TimeoutErrorWithInteraction("poll timeout"), "test-key")
+        self.assertEqual(result["interaction_id"], "v1_" + "x" * 90)
+
     def test_poll_timeout_is_configurable_and_reports_last_state(self):
         source = Path(worker.__file__).read_text(encoding="utf-8")
         self.assertIn('os.environ.get("ANTIGRAVITY_POLL_TIMEOUT_SECONDS")', source)
