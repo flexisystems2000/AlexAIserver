@@ -35,21 +35,6 @@ Operating rules:
 - Return concise progress and a clear final summary with files changed and tests run.
 - You may use ordinary shell commands and tools available in the sandbox. The sandbox is not the production WhatsApp host.`;
 
-function shouldUseModelTeam(instruction, repository) {
-  if (config.ai?.modelTeam?.enabled === false) return false;
-  const minimumScore = Number(config.ai?.modelTeam?.minimumScore || 2);
-  const text = String(instruction || "").toLowerCase();
-  let score = repository ? 1 : 0;
-  const signals = [
-    /\b(architecture|architect|integration|refactor|debug|root cause|multi.?file|workflow|security|performance|migration|deployment|deploy|complex)\b/,
-    /\b(implement|fix|repair|rewrite|build|test|investigate|diagnose)\b/,
-    /\b(database|oauth|authentication|provider|orchestrat|agent|api)\b/
-  ];
-  for (const pattern of signals) if (pattern.test(text)) score += 1;
-  if (text.length >= 500) score += 1;
-  return score >= minimumScore;
-}
-
 async function askModel(messages, taskId, session) {
   const activeTools = toolManager.getTools(session);
   const result = await aiProvider.askModel(messages, activeTools);
