@@ -56,6 +56,13 @@ def build_request(payload: dict[str, Any]) -> dict[str, Any]:
                 content = _text_content(message.get("content"))
                 if content:
                     system_parts.append(content)
+            elif role == "assistant":
+                for call in message.get("tool_calls") or []:
+                    call_id = str(call.get("id") or "")
+                    function = call.get("function") or {}
+                    name = str(function.get("name") or "")
+                    if call_id and name:
+                        call_names[call_id] = name
             continue
         content = _text_content(message.get("content"))
         if role == "system":
