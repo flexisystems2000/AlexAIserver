@@ -5,7 +5,6 @@ const path = require("node:path");
 
 const PRIMARY_MODEL = "gemini-3.8-flash";
 const FALLBACK_MODEL = "gemini-3.5-flash-lite";
-const ALLOWED_THINKING_LEVELS = new Set(["low", "medium", "high"]);
 
 function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
@@ -124,10 +123,6 @@ function toAssistantMessage(interaction) {
 }
 
 async function askModel(messages, tools, settings = {}) {
-  const thinkingLevel = String(settings.thinkingLevel || "medium").toLowerCase();
-  if (!ALLOWED_THINKING_LEVELS.has(thinkingLevel)) {
-    throw new Error("ANTIGRAVITY_THINKING_LEVEL must be low, medium or high.");
-  }
   if (!settings.apiKey) {
     throw new Error("Google Antigravity is not configured (GEMINI_API_KEY is missing).");
   }
@@ -142,7 +137,6 @@ async function askModel(messages, tools, settings = {}) {
       try {
         const result = await worker({
           model,
-          thinking_level: thinkingLevel,
           messages,
           tools
         }, { timeoutMs: settings.requestTimeoutMs });
