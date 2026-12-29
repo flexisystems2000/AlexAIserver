@@ -4,7 +4,6 @@ const pino = require("pino");
 const {
   default: makeWASocket,
   fetchLatestBaileysVersion,
-  makeCacheableSignalKeyStore,
   DisconnectReason
 } = require("@whiskeysockets/baileys");
 const config = require("../config");
@@ -227,17 +226,13 @@ async function startWhatsApp() {
     let resolveReady;
     socketReadyPromise = new Promise(resolve => { resolveReady = resolve; });
 
-    // Cache Signal keys in-process while retaining Neon as the durable store.
-    // This avoids repeated database round-trips during group-message decryption.
-    const authState = {
-      creds: state.creds,
-      keys: makeCacheableSignalKeyStore(state.keys, logger)
-    };
-
+    // Use the Neon-backed Signal key store directly. This ensures every
+    // decrypt reads the latest committed session/pre-key state, matching the
+    // GMST reference adapter instead of relying on an in-process key cache.
     const currentSocket = makeWASocket({
       version,
       logger,
-      auth: authState,
+      auth: state,
       markOnlineOnConnect: false,
       syncFullHistory: false,
       // Initial chat/contact queries repeatedly timed out (HTTP 408) on Render.
