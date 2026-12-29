@@ -16,6 +16,8 @@ function estimatePromptTokens(messages, tools) {
 function clipString(value, limit = 1400) {
   const text = String(value);
   if (text.length <= limit) return text;
+  if (limit <= 0) return "";
+  if (limit < 100) return text.slice(0, limit);
   const head = Math.ceil(limit * 0.72);
   const tail = Math.floor(limit * 0.18);
   return text.slice(0, head) + "\n[Middle omitted; " + text.length + " characters total.]\n" + text.slice(-tail);
