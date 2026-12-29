@@ -66,10 +66,30 @@ function runWorker(payload, options = {}) {
     child.on("error", error => {
       finishReject(Object.assign(new Error("Could not start the Antigravity Python worker: " + error.message), { status: 0 }));
     });
-    child.on("close", code => {
+    child.on("close", (code, signal) => {
       if (settled) return;
       if (code !== 0) {
-        finishReject(Object.assign(new Error("Antigravity worker exited unexpectedly."), { status: 0 }));
+        // Preserve enough process-level evidence to diagnose startup/import
+        // failures and host termination without leaking configured secrets.
+        const apiKey = process.env.GEMINI_API_KEY || "";
+        const safeStderr = String(stderr || "")
+          .replace(apiKey, apiKey ? "[REDACTED]" : "")
+          .replace(/(authorization\\s*[:=]\\s*bearer\\s+)[^\\s,;]+/ig, "$1[REDACTED]")
+          .replace(/AIza[0-9A-Za-z_-]{20,}/g, "[REDACTED]")
+          .trim()
+          .slice(-1800);
+        const details = [
+          "Antigravity worker exited unexpectedly.",
+          "exit_code=" + (code === null ? "null" : code),
+          "signal=" + (signal || "none"),
+          safeStderr ? "stderr=" + safeStderr : "stderr=[empty]"
+        ].join(" ");
+        finishReject(Object.assign(new Error(details), {
+          status: 0,
+          exitCode: code,
+          signal: signal || null,
+          workerStderr: safeStderr
+        }));
         return;
       }
       let result;
