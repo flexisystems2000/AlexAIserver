@@ -262,6 +262,42 @@ class AntigravityWorkerTests(unittest.TestCase):
         self.assertEqual(fake.interactions.polls, 1)
         self.assertTrue(fake.closed)
 
+    def test_resume_polling_fetches_existing_interaction_without_creating_duplicate(self):
+        class ExistingInteraction:
+            def model_dump(self, **kwargs):
+                return {
+                    "id": "interaction_resume",
+                    "status": "completed",
+                    "output_text": "Finished",
+                    "steps": [],
+                }
+
+        class ResumeInteractions:
+            def __init__(self):
+                self.get_ids = []
+                self.create_calls = 0
+
+            def get(self, id):
+                self.get_ids.append(id)
+                return ExistingInteraction()
+
+            def create(self, **kwargs):
+                self.create_calls += 1
+                raise AssertionError("Resume must not create a duplicate interaction")
+
+        fake = FakeClient()
+        fake.interactions = ResumeInteractions()
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "test-key"}, clear=False):
+            result = worker.run_request(
+                {**payload(), "interaction_id": "interaction_resume"},
+                client_factory=lambda **kwargs: fake,
+            )
+
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["interaction"]["status"], "completed")
+        self.assertEqual(fake.interactions.get_ids, ["interaction_resume"])
+        self.assertEqual(fake.interactions.create_calls, 0)
+
     def test_poll_timeout_is_configurable_and_reports_last_state(self):
         source = Path(worker.__file__).read_text(encoding="utf-8")
         self.assertIn('os.environ.get("ANTIGRAVITY_POLL_TIMEOUT_SECONDS")', source)
