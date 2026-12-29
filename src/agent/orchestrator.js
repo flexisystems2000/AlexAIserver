@@ -53,6 +53,19 @@ function shouldUseModelTeam(instruction, repository) {
 async function askModel(messages, taskId, session) {
   const activeTools = toolManager.getTools(session);
   const result = await aiProvider.askModel(messages, activeTools);
+  await db.addEvent(taskId, "model_team_round_completed", {
+    selected_provider: result.provider || null,
+    selected_model: result.model || null,
+    responding_models: (result.peerResults || []).map(item => ({
+      provider: item.provider,
+      model: item.model
+    })),
+    failed_models: (result.failures || []).map(item => ({
+      provider: item.provider,
+      model: item.model,
+      status: item.status
+    }))
+  });
   if (result.fallback) {
     await db.addEvent(taskId, "ai_provider_failover", {
       selected_provider: result.provider,
