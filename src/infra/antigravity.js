@@ -31,7 +31,7 @@ function classifyError(error) {
 function runWorker(payload, options = {}) {
   const python = process.env.DEVORA_PYTHON_BIN || "python3";
   const script = path.join(__dirname, "antigravity_worker.py");
-  const timeoutMs = Number(options.timeoutMs || 90000);
+  const timeoutMs = Number(options.timeoutMs || 300000);
 
   return new Promise((resolve, reject) => {
     const child = spawn(python, [script], {
@@ -89,6 +89,10 @@ function runWorker(payload, options = {}) {
         error.exceptionType = result.error?.exception_type || "";
         error.responseType = result.error?.response_type || "";
         error.exceptionAttributes = result.error?.exception_attributes || [];
+        error.interactionStatus = result.error?.interaction_status || "";
+        error.interactionId = result.error?.interaction_id || "";
+        error.pollCount = Number(result.error?.poll_count || 0);
+        error.elapsedSeconds = Number(result.error?.elapsed_seconds || 0);
         finishReject(error);
         return;
       }
@@ -175,7 +179,11 @@ async function askModel(messages, tools, settings = {}) {
           response_type: String(error.responseType || ""),
           exception_attributes: Array.isArray(error.exceptionAttributes)
             ? error.exceptionAttributes.slice(0, 40)
-            : []
+            : [],
+          interaction_status: String(error.interactionStatus || ""),
+          interaction_id: String(error.interactionId || "").slice(0, 48),
+          poll_count: Number(error.pollCount || 0),
+          elapsed_seconds: Number(error.elapsedSeconds || 0)
         });
 
         if (classification === "invalid_request" || classification === "authentication_error") {
