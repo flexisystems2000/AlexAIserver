@@ -100,8 +100,13 @@ class AntigravityWorkerTests(unittest.TestCase):
             get_parameters = inspect.signature(
                 client.interactions.get
             ).parameters
-            self.assertIn("agent", create_parameters)
-            self.assertIn("agent_config", create_parameters)
+            # Runtime implementation accepts generated operation fields via **body;
+            # overloads document agent/agent_config, while extra_body is explicit.
+            self.assertIn("body", create_parameters)
+            self.assertEqual(
+                create_parameters["body"].kind,
+                inspect.Parameter.VAR_KEYWORD,
+            )
             self.assertIn("extra_body", create_parameters)
             self.assertIn("id", get_parameters)
             self.assertTrue(hasattr(client.interactions, "delete"))
