@@ -83,6 +83,9 @@ function runWorker(payload, options = {}) {
         const error = new Error(result.error?.message || "Google Antigravity request failed.");
         error.status = Number(result.error?.status || 0);
         error.reason = result.error?.reason || "";
+        error.responseBody = result.error?.response_body || "";
+        error.responseHeaders = result.error?.response_headers || {};
+        error.exceptionType = result.error?.exception_type || "";
         finishReject(error);
         return;
       }
@@ -162,7 +165,10 @@ async function askModel(messages, tools, settings = {}) {
           model,
           status: Number(error.status || 0),
           reason: String(error.reason || classification).slice(0, 160),
-          message: String(error.message || "Antigravity request failed").slice(0, 500)
+          message: String(error.message || "Antigravity request failed").slice(0, 500),
+          response_body: String(error.responseBody || "").slice(0, 1200),
+          response_headers: error.responseHeaders || {},
+          exception_type: String(error.exceptionType || "")
         });
 
         if (classification === "invalid_request" || classification === "authentication_error") {
