@@ -3,6 +3,7 @@
 const crypto = require("node:crypto");
 const { BufferJSON, initAuthCreds, proto } = require("@whiskeysockets/baileys");
 const { pool } = require("../db/pool");
+const logger = require("pino")({ level: process.env.LOG_LEVEL || "info" });
 
 let writeQueue = Promise.resolve();
 let generation = 0;
@@ -79,6 +80,10 @@ async function loadAuthState() {
     keys: {
       get: async (type, ids) => {
         if (!ids.length) return {};
+        // Do not let a Signal read overtake key writes that are still queued
+        // for commit. A stale/missing session at this boundary causes
+        // libsignal SessionNotFound during decrypt or message encryption.
+        await writeQueue;
         const result = await pool.query(
           "SELECT key_id,encrypted_value,encryption_iv,encryption_auth_tag FROM devora_whatsapp_keys WHERE account_id='primary' AND key_type=$1 AND key_id=ANY($2::text[])",
           [type, ids]
@@ -90,6 +95,12 @@ async function loadAuthState() {
             value = proto.Message.AppStateSyncKeyData.fromObject(value);
           }
           values[row.key_id] = value;
+        }
+        if (result.rowCount !== ids.length) {
+          logger.warn({ keyType: type, requested: ids.length, found: result.rowCount, missing: ids.length - result.rowCount },
+            "WhatsApp Signal key lookup returned fewer rows than requested");
+        } else {
+          logger.debug({ keyType: type, requested: ids.length }, "WhatsApp Signal key lookup completed");
         }
         return values;
       },
@@ -118,6 +129,10 @@ async function loadAuthState() {
             }
           }
           await client.query("COMMIT");
+          const changed = Object.entries(data).map(([keyType, entries]) => ({
+            keyType, count: Object.keys(entries).length
+          }));
+          logger.debug({ changed }, "WhatsApp Signal key batch committed to Neon");
         } catch (error) {
           await client.query("ROLLBACK");
           throw error;
