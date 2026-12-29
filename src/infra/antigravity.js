@@ -127,12 +127,13 @@ async function askModel(messages, tools, settings = {}) {
 
   const maxRetries = Math.max(0, Math.min(Number(settings.maxRetries ?? 2), 3));
   const failures = [];
+  const worker = typeof settings.worker === "function" ? settings.worker : runWorker;
 
   for (const model of [PRIMARY_MODEL, FALLBACK_MODEL]) {
     let attempt = 0;
     while (true) {
       try {
-        const result = await runWorker({
+        const result = await worker({
           model,
           thinking_level: thinkingLevel,
           messages,
