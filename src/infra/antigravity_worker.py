@@ -210,6 +210,24 @@ def _error_payload(exc: Exception, api_key: str | None) -> dict[str, Any]:
         reason = reason or error_data.get("status") or error_data.get("reason")
         message = error_data.get("message") or message
 
+    request = getattr(response, "request", None) if response is not None else None
+    response_url = ""
+    response_method = ""
+    for candidate in (
+        getattr(response, "url", None) if response is not None else None,
+        getattr(request, "url", None) if request is not None else None,
+    ):
+        if candidate:
+            try:
+                from urllib.parse import urlsplit, urlunsplit
+                parsed = urlsplit(str(candidate))
+                response_url = urlunsplit((parsed.scheme, parsed.netloc, parsed.path, "", ""))
+                break
+            except Exception:
+                continue
+    if request is not None:
+        response_method = str(getattr(request, "method", "") or "").upper()
+
     headers = {}
     response_headers = getattr(response, "headers", {}) if response is not None else {}
     for key in ("content-type", "x-request-id", "x-goog-request-id", "date", "server"):
@@ -230,6 +248,8 @@ def _error_payload(exc: Exception, api_key: str | None) -> dict[str, Any]:
         "message": _redact(message, api_key),
         "response_body": _redact(diagnostic, api_key) if diagnostic is not None else "",
         "response_headers": headers,
+        "response_url": response_url,
+        "response_method": response_method,
         "exception_type": qualified_type,
         "exception_attributes": sorted(str(key) for key in exception_state.keys())[:40],
         "response_type": (
