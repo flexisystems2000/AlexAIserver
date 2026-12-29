@@ -92,6 +92,27 @@ async function main() {
   const first = await askModel(messages, tools, settings);
   const calls = first.message?.tool_calls || [];
   if (calls.length !== 1 || calls[0].function?.name !== "github_commit_files") {
+    const diagnostic = {
+      configured_model: settings.agentModel,
+      actual_model: first.model || "",
+      provider: first.provider || "",
+      interaction_id: first.interactionId || "",
+      interaction_status: first.interactionStatus || "",
+      fallback_failures: (first.failures || []).map(item => ({
+        model: item.model,
+        status: item.status,
+        reason: item.reason,
+        message: item.message,
+        interaction_status: item.interaction_status || "",
+        poll_count: item.poll_count || 0,
+        elapsed_seconds: item.elapsed_seconds || 0
+      })),
+      assistant_message_keys: Object.keys(first.message || {}),
+      tool_call_count: calls.length,
+      returned_tool_names: calls.map(item => item.function?.name || ""),
+      assistant_text: String(first.message?.content || "").slice(0, 1800)
+    };
+    process.stderr.write("ANTIGRAVITY_RESPONSE_DIAGNOSTIC: " + JSON.stringify(diagnostic) + "\\n");
     throw new Error("Antigravity did not return exactly one github_commit_files tool call.");
   }
 
