@@ -170,6 +170,32 @@ class AntigravityWorkerTests(unittest.TestCase):
         self.assertEqual(result["reason"], "INVALID_ARGUMENT")
         self.assertEqual(result["message"], "Unsupported generation setting.")
 
+    def test_error_diagnostics_extract_httpx_response_and_redact_secrets(self):
+        class Response:
+            status_code = 404
+            headers = {
+                "content-type": "application/json",
+                "x-goog-request-id": "req-test-123",
+                "authorization": "must-not-be-copied",
+            }
+            text = '{"error":{"status":"NOT_FOUND","message":"agent unavailable"}}'
+
+        class SDKError(Exception):
+            def __init__(self):
+                super().__init__("Error code: 404")
+                self.response = Response()
+                self.request = object()
+
+        result = worker._error_payload(SDKError(), "test-secret")
+        self.assertEqual(result["status"], 404)
+        self.assertEqual(result["reason"], "NOT_FOUND")
+        self.assertEqual(result["message"], "agent unavailable")
+        self.assertIn('"status": "NOT_FOUND"', result["response_body"])
+        self.assertEqual(result["response_headers"]["x-goog-request-id"], "req-test-123")
+        self.assertNotIn("authorization", result["response_headers"])
+        self.assertIn("response", result["exception_attributes"])
+        self.assertTrue(result["response_type"].endswith(".Response"))
+
     def test_sdk_client_and_interaction_request_configuration(self):
         fake = FakeClient()
 
