@@ -90,6 +90,23 @@ test("structured 400 is not retried or sent to the fallback model", async () => 
   assert.deepEqual(seen, ["gemini-3.8-flash"]);
 });
 
+test("5xx retries are bounded before the lite model is attempted", async () => {
+  let calls = 0;
+  await assert.rejects(
+    askModel([], [], {
+      apiKey: "present",
+      thinkingLevel: "medium",
+      maxRetries: 1,
+      worker: async () => {
+        calls += 1;
+        throw Object.assign(new Error("Backend unavailable"), { status: 503, reason: "UNAVAILABLE" });
+      }
+    }),
+    error => error.providerFailures?.length === 4
+  );
+  assert.equal(calls, 4);
+});
+
 test("unsupported thinking level is rejected before worker invocation", async () => {
   let calls = 0;
   await assert.rejects(
