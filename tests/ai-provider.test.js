@@ -86,3 +86,42 @@ test("model team runs independent specialists without tool access and asks Antig
     antigravity.askModel = originalAntigravity;
   }
 });
+
+
+test("Antigravity works independently when every teamwork specialist is unavailable", async () => {
+  const originalFetch = global.fetch;
+  const originalAntigravity = antigravity.askModel;
+  let specialistCalls = 0;
+  let seniorCall = null;
+  global.fetch = async () => {
+    specialistCalls += 1;
+    return {
+      ok: false,
+      status: 429,
+      json: async () => ({ error: { message: "Daily provider quota exhausted." } })
+    };
+  };
+  antigravity.askModel = async (messages, tools) => {
+    seniorCall = { messages, tools };
+    return { message: { role: "assistant", content: "Independent Antigravity review." }, model: "test-gemini" };
+  };
+
+  try {
+    const result = await aiProvider.runModelTeam({
+      repository: "sample/project",
+      instruction: "Diagnose the provider integration failure and implement a robust fallback."
+    });
+    assert.equal(specialistCalls, 3);
+    assert.ok(seniorCall, "Antigravity must run even when all specialists fail");
+    assert.deepEqual(seniorCall.tools, []);
+    assert.match(seniorCall.messages[1].content, /No specialist returned usable findings/);
+    assert.match(seniorCall.messages[1].content, /original task/);
+    assert.equal(result.skipped, false);
+    assert.equal(result.senior_model, "test-gemini");
+    assert.match(result.senior_summary, /Independent Antigravity review/);
+    assert.ok(result.workers.every(worker => worker.unavailable));
+  } finally {
+    global.fetch = originalFetch;
+    antigravity.askModel = originalAntigravity;
+  }
+});
