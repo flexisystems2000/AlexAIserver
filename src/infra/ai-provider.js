@@ -158,70 +158,6 @@ async function tryProvider(provider, messages, tools, failures) {
   return null;
 }
 
-function teamTaskBrief(task) {
-  return [
-    "Repository: " + (task.repository || "Not specified"),
-    "Original user task (preserve its intent exactly):",
-    task.instruction
-  ].join("\n\n");
-}
-
-async function runModelTeam(task) {
-  const xkiro = { name: "xkiro", ...config.ai.xkiro };
-  const openrouter = { name: "openrouter", ...config.ai.openrouter };
-  const workers = [
-    { role: "Lead investigator", provider: xkiro, model: xkiro.models?.[0],
-      focus: "Identify likely root causes, relevant components, dependencies, and evidence needed. Do not invent repository facts." },
-    { role: "Independent code reviewer", provider: xkiro, model: xkiro.models?.[1],
-      focus: "Independently challenge assumptions, identify regressions and security risks, and propose tests. Treat unknowns as unknown." },
-    { role: "Implementation planner", provider: openrouter, model: openrouter.models?.[0],
-      focus: "Propose a minimal implementation sequence, verification plan, and rollback considerations. Do not claim to have inspected files." }
-  ].filter(worker => worker.model && worker.provider.apiKey);
-
-  const brief = teamTaskBrief(task);
-  const results = await Promise.all(workers.map(async worker => {
-    const messages = [
-      { role: "system", content: "You are a read-only specialist on Devora's engineering review team. You cannot use tools, edit files, commit, deploy, or claim you did. Return concise findings, assumptions, risks, and tests. " + worker.focus },
-      { role: "user", content: brief }
-    ];
-    try {
-      const result = await requestFrom(worker.provider, worker.model, messages, []);
-      return { role: worker.role, provider: result.provider, model: result.model,
-        findings: clipString(result.message.content || "", 2600) };
-    } catch (error) {
-      return { role: worker.role, provider: worker.provider.name, model: worker.model,
-        unavailable: true, reason: String(error.message || "Worker failed").slice(0, 240) };
-    }
-  }));
-
-  const usable = results.filter(item => item.findings);
-  // Teamwork and fallback are deliberately independent: Antigravity always
-  // receives the original task, even when every advisory provider is down.
-  // Successful specialists enrich its context; failed specialists never gate it.
-  const specialistContext = usable.length
-    ? usable.map(item => "[" + item.role + " / " + item.provider + " / " + item.model + "]\n" + item.findings).join("\n\n")
-    : "No specialist returned usable findings. All specialist failures are listed below. Continue independently from the original task and do not infer missing findings.";
-  const unavailableContext = results.filter(item => item.unavailable).map(item =>
-    "[" + item.role + " / " + item.provider + " / " + item.model + "] unavailable: " + item.reason
-  ).join("\n");
-  const synthesisMessages = [
-    { role: "system", content: "You are Gemini, the senior engineering reviewer using Google Antigravity. You are an independent member of Devora's engineering team and also its final AI fallback. Reconcile any available independent findings, but NEVER depend on them. If none are available, work independently from the original task. Separate verified facts from assumptions, identify disagreements, and produce a concise execution brief with recommended steps, risks, and tests. Do not claim repository inspection or execution. You have no tools and must not issue commands." },
-    { role: "user", content: brief + "\n\nIndependent specialist findings (may be empty):\n" + specialistContext +
-      (unavailableContext ? "\n\nUnavailable specialists:\n" + unavailableContext : "") }
-  ];
-
-  try {
-    const senior = await antigravity.askModel(synthesisMessages, [], config.ai.antigravity);
-    const summary = clipString(senior.message?.content || "", 7000);
-    return { enabled: true, skipped: false, workers: results,
-      senior_model: senior.model, senior_summary: summary || usable.map(item => item.findings).join("\n\n") };
-  } catch (error) {
-    return { enabled: true, skipped: false, workers: results,
-      senior_unavailable: String(error.message || "Antigravity review failed").slice(0, 300),
-      senior_summary: usable.map(item => "[" + item.role + "] " + item.findings).join("\n\n") };
-  }
-}
-
 async function askModel(messages, tools) {
   const boundedMessages = compactMessages(messages, tools);
   const promptTokens = estimatePromptTokens(boundedMessages, tools);
@@ -313,4 +249,4 @@ async function askModel(messages, tools) {
   throw error;
 }
 
-module.exports = { askModel, runModelTeam, estimatePromptTokens, compactMessages };
+module.exports = { askModel, estimatePromptTokens, compactMessages };
