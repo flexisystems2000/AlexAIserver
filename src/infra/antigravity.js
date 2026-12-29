@@ -31,11 +31,13 @@ function classifyError(error) {
 function runWorker(payload, options = {}) {
   const python = process.env.DEVORA_PYTHON_BIN || "python3";
   const script = path.join(__dirname, "antigravity_worker.py");
+  const projectPackages = path.resolve(__dirname, "../..", ".python-packages");
+  const pythonPath = [projectPackages, process.env.PYTHONPATH || ""].filter(Boolean).join(path.delimiter);
   const timeoutMs = Number(options.timeoutMs || 300000);
 
   return new Promise((resolve, reject) => {
     const child = spawn(python, [script], {
-      env: process.env,
+      env: { ...process.env, PYTHONPATH: pythonPath },
       stdio: ["pipe", "pipe", "pipe"]
     });
     let stdout = "";
