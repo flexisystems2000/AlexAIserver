@@ -79,7 +79,7 @@ const groups = {
             // avoids malformed enum values from tool-call providers.
             affiliation: { type: "string" },
             sort: { type: "string", enum: ["created", "updated", "pushed", "full_name"] },
-            per_page: { type: "integer", minimum: 1, maximum: 100 },
+            per_page: { type: "string", description: "Page size as a numeric string, for example 30." },
             page: { type: "integer", minimum: 1 }
           }, additionalProperties: false }
         }
@@ -168,7 +168,7 @@ const groups = {
             repository_full_name: { type: "string" },
             sha: { type: "string" },
             path: { type: "string" },
-            per_page: { type: "integer", minimum: 1, maximum: 100 },
+            per_page: { type: "string", description: "Page size as a numeric string, for example 30." },
             page: { type: "integer", minimum: 1 }
           }, required: ["repository_full_name"], additionalProperties: false }
         }
@@ -181,7 +181,7 @@ const groups = {
           parameters: { type: "object", properties: {
             repository_full_name: { type: "string" },
             state: { type: "string", enum: ["open", "closed", "all"] },
-            per_page: { type: "integer", minimum: 1, maximum: 100 },
+            per_page: { type: "string", description: "Page size as a numeric string, for example 30." },
             page: { type: "integer", minimum: 1 },
             labels: { type: "string" }
           }, required: ["repository_full_name"], additionalProperties: false }
@@ -224,7 +224,7 @@ const groups = {
           description: "Search code across repositories the connected GitHub account can access. Use GitHub search syntax, for example 'repo:owner/name functionName'.",
           parameters: { type: "object", properties: {
             query: { type: "string" },
-            per_page: { type: "integer", minimum: 1, maximum: 100 },
+            per_page: { type: "string", description: "Page size as a numeric string, for example 30." },
             page: { type: "integer", minimum: 1 }
           }, required: ["query"], additionalProperties: false }
         }
