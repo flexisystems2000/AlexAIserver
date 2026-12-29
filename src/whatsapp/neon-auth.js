@@ -2,6 +2,8 @@
 
 const crypto = require("node:crypto");
 const { BufferJSON, initAuthCreds, proto } = require("@whiskeysockets/baileys");
+const { Client } = require("pg");
+const config = require("../config");
 const { pool } = require("../db/pool");
 const logger = require("pino")({ level: process.env.LOG_LEVEL || "info" });
 
@@ -36,27 +38,53 @@ function serial(task) {
   return next;
 }
 
-// A session-level PostgreSQL advisory lock prevents overlapping Render instances
-// from opening two WhatsApp Web sessions against the same Neon auth state.
+// Session-level advisory locks must use a real PostgreSQL session. DATABASE_URL
+// may point at Neon PgBouncer's transaction pooler, which can move each query to
+// a different backend and leave session locks orphaned when a client is returned.
+// Derive Neon's direct endpoint for this one long-lived lease connection; keep
+// ordinary application queries on the existing pooled connection.
+function directDatabaseUrl() {
+  const url = new URL(config.databaseUrl);
+  if (url.hostname.includes("-pooler.")) {
+    url.hostname = url.hostname.replace("-pooler.", ".");
+  }
+  return url.toString();
+}
+
+function createLeaseClient() {
+  const connectionString = directDatabaseUrl();
+  const url = new URL(connectionString);
+  return new Client({
+    connectionString,
+    ssl: url.hostname === "localhost" ? false : { rejectUnauthorized: false },
+    connectionTimeoutMillis: 10000,
+    keepAlive: true
+  });
+}
+
+// Hold this dedicated direct PostgreSQL session for the full WhatsApp socket
+// lifetime. Never return it to a PgBouncer-backed pool while its advisory lock
+// is held.
 async function acquireConnectionLease() {
   if (leaseClient) return true;
-  const client = await pool.connect();
+  const client = createLeaseClient();
   try {
+    await client.connect();
     const result = await client.query(
       "SELECT pg_try_advisory_lock(19021, 1) AS acquired, pg_backend_pid() AS backend_pid"
     );
     if (!result.rows[0]?.acquired) {
       logger.warn({ backendPid: result.rows[0]?.backend_pid ?? null },
         "WhatsApp connection lease is owned by another PostgreSQL session.");
-      client.release();
+      await client.end();
       return false;
     }
     leaseClient = client;
     logger.info({ backendPid: result.rows[0]?.backend_pid ?? null, processId: process.pid },
-      "WhatsApp connection lease acquired.");
+      "WhatsApp connection lease acquired on dedicated direct PostgreSQL session.");
     return true;
   } catch (error) {
-    client.release();
+    await client.end().catch(() => {});
     throw error;
   }
 }
@@ -68,9 +96,9 @@ async function releaseConnectionLease() {
   try {
     const result = await client.query("SELECT pg_advisory_unlock(19021, 1) AS released");
     logger.info({ released: result.rows[0]?.released ?? null, processId: process.pid },
-      "WhatsApp connection lease release attempted.");
+      "WhatsApp connection lease released on its owning PostgreSQL session.");
   } finally {
-    client.release();
+    await client.end();
   }
 }
 
