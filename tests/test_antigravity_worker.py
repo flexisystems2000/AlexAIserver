@@ -144,6 +144,39 @@ class AntigravityWorkerTests(unittest.TestCase):
         request = worker.build_request({**payload(), "model": "gemini-3.5-flash-lite"})
         self.assertEqual(request["agent"], "antigravity-preview-09-2026")
         self.assertEqual(request["agent_config"]["model"], "gemini-3.5-flash-lite")
+
+    def test_tool_result_resumes_previous_interaction_without_replaying_history(self):
+        messages = [
+            {"role": "system", "content": "Be a coding agent."},
+            {"role": "user", "content": "Commit a file."},
+            {
+                "role": "assistant",
+                "content": "",
+                "_antigravityInteractionId": "interaction_123",
+                "tool_calls": [{
+                    "id": "call_123",
+                    "type": "function",
+                    "function": {
+                        "name": "github_commit_files",
+                        "arguments": "{\\"path\\":\\"test.txt\\"}",
+                    },
+                }],
+            },
+            {
+                "role": "tool",
+                "tool_call_id": "call_123",
+                "content": "{\\"success\\":true,\\"commit_sha\\":\\"abc123\\"}",
+            },
+        ]
+        request = worker.build_request({
+            "model": "gemini-3.8-flash",
+            "messages": messages,
+            "tools": payload()["tools"],
+        })
+        self.assertEqual(request["previous_interaction_id"], "interaction_123")
+        self.assertEqual([step["type"] for step in request["input"]], ["function_result"])
+        self.assertEqual(request["input"][0]["call_id"], "call_123")
+        self.assertEqual(request["input"][0]["name"], "github_commit_files")
     def test_structured_interactions_error_body_is_classified(self):
         class Response:
             status_code = 400
