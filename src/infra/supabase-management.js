@@ -144,8 +144,11 @@ async function executeTool(name, args = {}) {
 
     case "supabase_management_api": {
       if (!args.path) throw new Error("path is required.");
-      const projectPath = String(args.path).match(/^\\/v1\\/projects\\/([^/?#]+)/);
-      if (projectPath) resolveProjectRef(decodeURIComponent(projectPath[1]));
+      const projectPrefix = "/v1/projects/";
+      if (String(args.path).startsWith(projectPrefix)) {
+        const projectSegment = String(args.path).slice(projectPrefix.length).split(/[/?#]/)[0];
+        resolveProjectRef(decodeURIComponent(projectSegment));
+      }
       return request(args.path, { method: args.method || "GET", query: args.query, body: args.body });
     }
 
