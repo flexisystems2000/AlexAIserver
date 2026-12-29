@@ -89,7 +89,7 @@ class AntigravityWorkerTests(unittest.TestCase):
         client = genai.Client(
             api_key="test-key",
             http_options={
-                "api_version": "v1beta",
+                "api_version": "v1beta1",
                 "retry_options": {"attempts": 1},
             },
         )
@@ -117,14 +117,12 @@ class AntigravityWorkerTests(unittest.TestCase):
         finally:
             client.close()
 
-    def test_build_request_uses_exact_hosted_agent_and_documented_generation_config(self):
+    def test_build_request_uses_documented_managed_agent_shape(self):
         request = worker.build_request(payload())
         self.assertEqual(request["agent"], "antigravity-preview-09-2026")
-        self.assertEqual(request["agent_config"], {
-            "type": "antigravity",
-            "model": "gemini-3.8-flash",
-        })
-        self.assertEqual(request["generation_config"], {"thinking_level": "medium"})
+        self.assertEqual(request["environment"], "remote")
+        self.assertNotIn("agent_config", request)
+        self.assertNotIn("generation_config", request)
         self.assertEqual(request["tools"][0]["type"], "function")
         self.assertEqual(request["tools"][0]["name"], "github_get_repository")
 
@@ -141,17 +139,10 @@ class AntigravityWorkerTests(unittest.TestCase):
         self.assertEqual(request["input"][2]["call_id"], "call_1")
         self.assertEqual(request["input"][2]["result"], {"default_branch": "main"})
 
-    def test_lite_fallback_uses_the_same_hosted_agent(self):
-        request = worker.build_request({
-            **payload(),
-            "model": "gemini-3.5-flash-lite",
-        })
+    def test_model_override_is_not_sent_to_managed_agent(self):
+        request = worker.build_request({**payload(), "model": "gemini-3.5-flash-lite"})
         self.assertEqual(request["agent"], "antigravity-preview-09-2026")
-        self.assertEqual(request["agent_config"], {
-            "type": "antigravity",
-            "model": "gemini-3.5-flash-lite",
-        })
-
+        self.assertNotIn("model", request)
     def test_invalid_thinking_levels_fail_before_client_creation(self):
         for level in ("minimal", "xhigh"):
             with self.subTest(level=level):
@@ -191,18 +182,12 @@ class AntigravityWorkerTests(unittest.TestCase):
 
         self.assertTrue(result["ok"])
         self.assertEqual(fake.client_kwargs["api_key"], "test-key")
-        self.assertEqual(fake.client_kwargs["http_options"]["api_version"], "v1beta")
+        self.assertEqual(fake.client_kwargs["http_options"]["api_version"], "v1beta1")
         self.assertEqual(fake.client_kwargs["http_options"]["retry_options"], {"attempts": 1})
         self.assertEqual(fake.interactions.kwargs["agent"], "antigravity-preview-09-2026")
-        self.assertEqual(fake.interactions.kwargs["agent_config"], {
-            "type": "antigravity",
-            "model": "gemini-3.8-flash",
-        })
+        self.assertEqual(fake.interactions.kwargs["environment"], "remote")
+        self.assertNotIn("agent_config", fake.interactions.kwargs)
         self.assertNotIn("generation_config", fake.interactions.kwargs)
-        self.assertEqual(
-            fake.interactions.kwargs["extra_body"],
-            {"generation_config": {"thinking_level": "medium"}},
-        )
         self.assertTrue(fake.closed)
 
 
