@@ -134,3 +134,31 @@ test("passes the dedicated Antigravity timeout to the hosted-agent worker", asyn
   });
   assert.equal(workerOptions.timeoutMs, 300000);
 });
+
+
+test("polling timeout retries resume the same Google interaction instead of recreating it", async () => {
+  const payloads = [];
+  let calls = 0;
+  const result = await askModel([], [], {
+    apiKey: "present",
+    agentModel: "gemini-3.8-flash",
+    maxRetries: 1,
+    worker: async payload => {
+      payloads.push(payload);
+      calls += 1;
+      if (calls === 1) {
+        throw Object.assign(new Error("Interaction still in progress"), {
+          status: 0,
+          interactionId: "interaction_resume_123",
+          interactionStatus: "in_progress",
+          pollCount: 49
+        });
+      }
+      return { ok: true, interaction: { id: "interaction_resume_123", status: "completed", output_text: "Done", steps: [] } };
+    }
+  });
+  assert.equal(result.message.content, "Done");
+  assert.equal(payloads.length, 2);
+  assert.equal(Object.hasOwn(payloads[0], "interaction_id"), false);
+  assert.equal(payloads[1].interaction_id, "interaction_resume_123");
+});
