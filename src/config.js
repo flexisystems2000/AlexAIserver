@@ -47,7 +47,6 @@ const config = {
   ai: {
     requestTimeoutMs: Number(process.env.AI_REQUEST_TIMEOUT_MS || 90000),
     largePromptThreshold: Number(process.env.AI_LARGE_PROMPT_THRESHOLD || 18000),
-    groqMaxPromptTokens: Number(process.env.AI_GROQ_MAX_PROMPT_TOKENS || 4999),
     xkiro: {
       baseUrl: (process.env.XKIRO_BASE_URL || "https://api.xkiro.com/v1").replace(/\/$/, ""),
       apiKey: process.env.XKIRO_API_KEY || "",
@@ -62,11 +61,6 @@ const config = {
       apiKey: process.env.GEMINI_API_KEY || "",
       thinkingLevel: process.env.ANTIGRAVITY_THINKING_LEVEL || "medium",
       maxRetries: Number(process.env.ANTIGRAVITY_MAX_RETRIES || 2)
-    },
-    groq: {
-      baseUrl: (process.env.GROQ_BASE_URL || "https://api.groq.com/openai/v1").replace(/\/$/, ""),
-      apiKey: process.env.GROQ_API_KEY || "",
-      models: numberedModels("GROQ", ["qwen/qwen3.8-27b", "openai/gpt-oss-120b"])
     }
   },
   github: {
