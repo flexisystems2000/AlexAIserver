@@ -125,3 +125,46 @@ test("Antigravity works independently when every teamwork specialist is unavaila
     antigravity.askModel = originalAntigravity;
   }
 });
+
+
+test("fallback routing calls every configured model and Antigravity once even after success", async () => {
+  const originalFetch = global.fetch;
+  const originalAntigravity = antigravity.askModel;
+  const calls = [];
+  let antigravityCalls = 0;
+  global.fetch = async (url, options) => {
+    const body = JSON.parse(options.body);
+    calls.push(body.model);
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        choices: [{ message: { role: "assistant", content: "Successful response from " + body.model } }]
+      })
+    };
+  };
+  antigravity.askModel = async () => {
+    antigravityCalls += 1;
+    return {
+      message: { role: "assistant", content: "Antigravity peer response." },
+      provider: "google-antigravity",
+      model: "test-gemini"
+    };
+  };
+
+  try {
+    const result = await aiProvider.askModel([
+      { role: "system", content: "Follow the task exactly." },
+      { role: "user", content: "Perform this task once and return the result." }
+    ], []);
+    assert.deepEqual(calls.sort(), ["test-investigator", "test-reviewer", "test-planner"].sort());
+    assert.equal(antigravityCalls, 1);
+    assert.equal(result.provider, "xkiro");
+    assert.equal(result.model, "test-investigator");
+    assert.equal(result.peerResults.length, 4);
+    assert.equal(result.peerResults.filter(item => item.provider === "google-antigravity").length, 1);
+  } finally {
+    global.fetch = originalFetch;
+    antigravity.askModel = originalAntigravity;
+  }
+});
