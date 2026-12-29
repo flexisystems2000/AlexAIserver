@@ -1,6 +1,7 @@
 "use strict";
 
 const config = require("../config");
+const antigravity = require("./antigravity");
 
 const MAX_TOOL_HISTORY_CHARS = 42000;
 const MAX_SINGLE_TOOL_CHARS = 9000;
@@ -139,22 +140,42 @@ async function askModel(messages, tools) {
       " estimated tokens). Narrow the tool query or reduce loaded tool schemas.");
   }
   const largePrompt = promptTokens >= config.ai.largePromptThreshold;
-  const smallEnoughForGroq = promptTokens < config.ai.groqMaxPromptTokens;
-
   const xkiro = { name: "xkiro", ...config.ai.xkiro };
   const openrouter = { name: "openrouter", ...config.ai.openrouter };
-  const gemini = { name: "gemini", ...config.ai.gemini };
-  const groq = { name: "groq", ...config.ai.groq };
 
   // Always give xKiro first opportunity, regardless of prompt size.
   // If it cannot handle the request, continue through the configured fallbacks.
-  const route = [xkiro, openrouter, gemini];
-
-  if (smallEnoughForGroq) route.push(groq);
+  const route = [xkiro, openrouter];
 
   for (const provider of route) {
     const result = await tryProvider(provider, boundedMessages, tools, failures);
     if (result) return { ...result, estimatedPromptTokens: promptTokens, largePrompt };
+  }
+
+  // Google Antigravity is the single Gemini fallback. It owns its primary and
+  // lite-model retry policy and returns the same assistant tool-call envelope
+  // consumed by the existing orchestrator.
+  try {
+    const result = await antigravity.askModel(boundedMessages, tools, config.ai.antigravity);
+    return {
+      ...result,
+      fallback: true,
+      failures: [...failures, ...(result.failures || [])],
+      estimatedPromptTokens: promptTokens,
+      largePrompt
+    };
+  } catch (antigravityError) {
+    if (Array.isArray(antigravityError.providerFailures)) {
+      failures.push(...antigravityError.providerFailures);
+    } else {
+      failures.push({
+        provider: "google-antigravity",
+        model: null,
+        status: Number(antigravityError.status || 0),
+        reason: String(antigravityError.reason || "").slice(0, 160),
+        message: String(antigravityError.message || "Antigravity request failed").slice(0, 500)
+      });
+    }
   }
 
   const error = new Error("All eligible AI providers and configured models failed. " +
