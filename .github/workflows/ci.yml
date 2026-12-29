@@ -27,6 +27,8 @@ jobs:
     if: github.ref == 'refs/heads/test/antigravity-hosted-integration'
     needs: verify
     runs-on: ubuntu-latest
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
     permissions:
       contents: write
     steps:
@@ -37,14 +39,13 @@ jobs:
       - name: Install Google GenAI SDK
         run: python -m pip install -r requirements.txt
       - name: Run live Antigravity and GitHub direct-commit smoke test
-        if: ${{ secrets.GEMINI_API_KEY != '' }}
+        if: env.GEMINI_API_KEY != ''
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_RUN_ID: ${{ github.run_id }}
           GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
         run: python scripts/antigravity_live_smoke.py
       - name: Report missing live-test secret
-        if: ${{ secrets.GEMINI_API_KEY == '' }}
+        if: env.GEMINI_API_KEY == ''
         run: echo "Live smoke test skipped. Add GEMINI_API_KEY as a repository Actions secret to enable it."
