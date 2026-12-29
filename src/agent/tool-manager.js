@@ -238,6 +238,21 @@ const groups = {
       }
     ]
   },
+  supabase: {
+    id: "supabase",
+    name: "Supabase",
+    description: "Manage the connected Supabase account through its OAuth grant: organizations, projects, service health, Edge Functions and SQL queries. Access is limited by the scopes approved in Supabase.",
+    keywords: ["supabase", "database", "sql", "postgres", "organization", "project", "edge", "function", "schema", "table", "migration", "health", "backend"],
+    examples: ["Check connected Supabase organizations and projects", "Inspect a project's service health and Edge Functions", "Query or update a project's PostgreSQL database"],
+    tools: [
+      { type: "function", function: { name: "supabase_list_organizations", description: "List organizations accessible to the connected Supabase OAuth account.", parameters: { type: "object", properties: {}, additionalProperties: false } } },
+      { type: "function", function: { name: "supabase_list_projects", description: "List Supabase projects accessible to the connected account. Optionally filter by organization ID.", parameters: { type: "object", properties: { organization_id: { type: "string" } }, additionalProperties: false } } },
+      { type: "function", function: { name: "supabase_get_project", description: "Get metadata and configuration summary for a Supabase project by project reference.", parameters: { type: "object", properties: { project_ref: { type: "string" } }, required: ["project_ref"], additionalProperties: false } } },
+      { type: "function", function: { name: "supabase_get_project_health", description: "Get Supabase service health for a project. Optionally pass comma-separated services such as db,auth,rest,storage,realtime,functions.", parameters: { type: "object", properties: { project_ref: { type: "string" }, services: { type: "string" } }, required: ["project_ref"], additionalProperties: false } } },
+      { type: "function", function: { name: "supabase_list_edge_functions", description: "List deployed Edge Functions for a Supabase project.", parameters: { type: "object", properties: { project_ref: { type: "string" } }, required: ["project_ref"], additionalProperties: false } } },
+      { type: "function", function: { name: "supabase_execute_sql", description: "Execute SQL against a Supabase project's PostgreSQL database through the Management API. Supports schema inspection, SELECT, DDL and data changes according to the OAuth Database scopes. Use the exact project reference. Never claim success unless the API confirms it.", parameters: { type: "object", properties: { project_ref: { type: "string" }, query: { type: "string" } }, required: ["project_ref", "query"], additionalProperties: false } } }
+    ]
+  },
   resend: {
     id: "resend",
     name: "Resend",
@@ -292,11 +307,8 @@ const managerTools = [
         type: "object",
         properties: {
           group_ids: {
-            type: ["array", "string"],
-            items: { type: "string", enum: Object.keys(groups) },
-            minItems: 1,
-            uniqueItems: true,
-            description: "Capability group IDs. Accepts an array such as [\"github\", \"supabase\"] or a single group ID string; comma-separated strings are also accepted."
+            type: "string",
+            description: "One or more capability group IDs as a comma-separated string, for example github,supabase."
           }
         },
         required: ["group_ids"],
@@ -356,10 +368,10 @@ function executeManagerTool(name, args, session) {
   if (name === "discover_tool_groups") return discover(args.query, session);
 
   if (name === "load_tool_group") {
-    const requested = Array.isArray(args.group_ids)
-      ? args.group_ids
-      : typeof args.group_ids === "string"
-        ? args.group_ids.split(",").map(id => id.trim()).filter(Boolean)
+    const requested = typeof args.group_ids === "string"
+      ? args.group_ids.split(",").map(id => id.trim()).filter(Boolean)
+      : Array.isArray(args.group_ids)
+        ? args.group_ids.map(id => String(id).trim()).filter(Boolean)
         : [];
     const loaded = [];
     const unavailable = [];
