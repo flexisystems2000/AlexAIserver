@@ -31,11 +31,6 @@ function extractText(message) {
 function normalizeJid(jid) {
   return String(jid || "").split(":")[0].toLowerCase();
 }
-function isOwner(jid) {
-  const normalized = normalizeJid(jid);
-  return Boolean(normalized) &&
-    config.whatsapp.ownerJids.some(owner => normalizeJid(owner) === normalized);
-}
 
 async function handleMessage(message) {
   const key = message?.key || {};
@@ -69,16 +64,6 @@ async function handleMessage(message) {
   }
 
   const linkedJid = activeSocket.user?.id || null;
-  const ownerVerified = isOwner(linkedJid);
-  logger.info({
-    messageId, jid, linkedJid, ownerVerified,
-    configuredOwnerCount: config.whatsapp.ownerJids.length
-  }, "WhatsApp owner verification completed");
-  if (!ownerVerified) {
-    logger.warn({ messageId, jid, linkedJid },
-      "WhatsApp command rejected: linked account is not configured as an owner");
-    return;
-  }
 
   const text = extractText(message).trim();
   logger.info({
