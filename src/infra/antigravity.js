@@ -86,6 +86,8 @@ function runWorker(payload, options = {}) {
         error.responseBody = result.error?.response_body || "";
         error.responseHeaders = result.error?.response_headers || {};
         error.exceptionType = result.error?.exception_type || "";
+        error.responseType = result.error?.response_type || "";
+        error.exceptionAttributes = result.error?.exception_attributes || [];
         finishReject(error);
         return;
       }
@@ -168,7 +170,11 @@ async function askModel(messages, tools, settings = {}) {
           message: String(error.message || "Antigravity request failed").slice(0, 500),
           response_body: String(error.responseBody || "").slice(0, 1200),
           response_headers: error.responseHeaders || {},
-          exception_type: String(error.exceptionType || "")
+          exception_type: String(error.exceptionType || ""),
+          response_type: String(error.responseType || ""),
+          exception_attributes: Array.isArray(error.exceptionAttributes)
+            ? error.exceptionAttributes.slice(0, 40)
+            : []
         });
 
         if (classification === "invalid_request" || classification === "authentication_error") {
