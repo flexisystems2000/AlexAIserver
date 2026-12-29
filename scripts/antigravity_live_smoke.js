@@ -181,6 +181,8 @@ main().catch(error => {
         exception_type: failure.exception_type,
         response_body: failure.response_body,
         response_headers: failure.response_headers,
+        response_url: failure.response_url,
+        response_method: failure.response_method,
         response_type: failure.response_type,
         exception_attributes: failure.exception_attributes
       };
