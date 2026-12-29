@@ -10,11 +10,13 @@ Devora uses a strict provider order:
 2. OpenRouter: configured through `OPENROUTER_MODEL` and comma-separated `OPENROUTER_FALLBACK_MODELS`.
 3. Google Antigravity hosted agent through the Gemini Interactions API. This is the only Gemini fallback.
 
-The Antigravity hosted agent is `antigravity-preview-09-2026`. Devora tries `gemini-3.8-flash`, then `gemini-3.5-flash-lite` on the same hosted-agent path. The thinking level defaults to `medium` and can be set with `ANTIGRAVITY_THINKING_LEVEL=low|medium|high`. The Python SDK is pinned to `google-genai==3.12.0`; its client is configured for API version `v1beta`.
+The Antigravity hosted agent is `antigravity-preview-09-2026`. Devora tries `gemini-3.8-flash`, then `gemini-3.5-flash-lite` on the same hosted-agent path. The Python SDK is pinned to `google-genai==3.12.0`; its client is configured for API version `v1beta`.
 
 The Interactions adapter translates Devora's conversation history and dynamically loaded function schemas into Interactions steps. Function-call steps are normalized back into Devora's existing tool-call envelope; Devora continues to execute GitHub, Supabase, Vercel, Resend and Sandbox tools on the host, then sends function-result steps on the next model turn. Neon remains the task, event, memory and WhatsApp-auth persistence layer.
 
-The prompt-size estimator is a byte/character heuristic, not an exact tokenizer. Devora retains its conservative 60,000-token prompt safety budget, below the hosted agent's stated automatic context-compaction threshold. OpenRouter requests include application attribution headers.
+The prompt-size estimator is a byte/character heuristic, not an exact tokenizer. Devora retains its conservative 60,000-token prompt safety budget. Prompt compaction never truncates the permanent system instructions or the user's original task; it reduces older tool evidence while prioritizing errors, paths, identifiers, commit SHAs, test outcomes and status fields. If the protected instructions and task still exceed the budget, Devora stops and asks for a narrower tool query rather than silently deleting requirements.
+
+For complex engineering tasks, Devora can run a read-only model team: the first configured xKiro model investigates, the second independently reviews risks, and the first configured OpenRouter model proposes an implementation and verification plan. Gemini through Google Antigravity receives those findings last and reconciles them into a senior review brief. These specialists receive no tools and cannot edit, commit or deploy. The main orchestrator remains the only tool executor and verifies every claim against repository evidence and tests. Collaboration is selective and can be controlled with `AI_MODEL_TEAM_ENABLED=true|false` and `AI_MODEL_TEAM_MINIMUM_SCORE=2`. Simple tasks skip the extra model calls. OpenRouter requests include application attribution headers.
 
 ## Existing infrastructure and integrations
 
