@@ -60,6 +60,7 @@ const config = {
     antigravity: {
       apiKey: process.env.GEMINI_API_KEY || "",
       agentModel: process.env.ANTIGRAVITY_AGENT_MODEL || "gemini-3.8-flash",
+      requestTimeoutMs: Number(process.env.ANTIGRAVITY_REQUEST_TIMEOUT_MS || 300000),
       maxRetries: Number(process.env.ANTIGRAVITY_MAX_RETRIES || 2)
     }
   },
