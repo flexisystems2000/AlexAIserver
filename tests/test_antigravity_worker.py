@@ -158,14 +158,14 @@ class AntigravityWorkerTests(unittest.TestCase):
                     "type": "function",
                     "function": {
                         "name": "github_commit_files",
-                        "arguments": "{\\"path\\":\\"test.txt\\"}",
+                        "arguments": '{"path":"test.txt"}',
                     },
                 }],
             },
             {
                 "role": "tool",
                 "tool_call_id": "call_123",
-                "content": "{\\"success\\":true,\\"commit_sha\\":\\"abc123\\"}",
+                "content": '{"success":true,"commit_sha":"abc123"}',
             },
         ]
         request = worker.build_request({
