@@ -131,7 +131,8 @@ async function askModel(messages, tools, settings = {}) {
   const failures = [];
   const worker = typeof settings.worker === "function" ? settings.worker : runWorker;
 
-  for (const model of [PRIMARY_MODEL, FALLBACK_MODEL]) {
+  const primaryModel = String(settings.agentModel || PRIMARY_MODEL).trim() || PRIMARY_MODEL;
+  for (const model of [...new Set([primaryModel, FALLBACK_MODEL])]) {
     let attempt = 0;
     while (true) {
       try {
