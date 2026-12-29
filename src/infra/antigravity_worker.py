@@ -209,7 +209,10 @@ def run_request(payload: dict[str, Any], client_factory=None) -> dict[str, Any]:
             system_instruction=request["system_instruction"],
             input=request["input"],
             tools=request["tools"],
-            generation_config=request["generation_config"],
+            # SDK 3.12.0 rejects generation_config alongside agent when passed
+            # as a typed argument. extra_body merges this field into the same
+            # v1beta request without triggering that client-side exclusivity check.
+            extra_body={"generation_config": request["generation_config"]},
         )
         if hasattr(response, "model_dump"):
             response = response.model_dump(mode="json", by_alias=True, exclude_none=True)
