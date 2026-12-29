@@ -147,11 +147,32 @@ def _error_payload(exc: Exception, api_key: str | None) -> dict[str, Any]:
         data = getattr(exc, "data", None)
         details = data if isinstance(data, (dict, list)) else None
 
-    if details is None and response is not None:
+    raw_body = None
+    if response is not None:
         try:
-            details = response.json()
+            raw_body = getattr(response, "text", None)
+            if callable(raw_body):
+                raw_body = raw_body()
         except Exception:
-            details = None
+            raw_body = None
+        if details is None:
+            try:
+                details = response.json()
+            except Exception:
+                details = None
+
+    if details is None:
+        for attr in ("body", "data", "content"):
+            candidate = getattr(exc, attr, None)
+            if isinstance(candidate, bytes):
+                candidate = candidate.decode("utf-8", errors="replace")
+            if isinstance(candidate, str) and candidate.strip():
+                raw_body = raw_body or candidate
+                try:
+                    details = json.loads(candidate)
+                except (TypeError, ValueError):
+                    pass
+                break
 
     reason = getattr(exc, "status", None)
     message = getattr(exc, "message", None) or str(exc)
@@ -160,10 +181,25 @@ def _error_payload(exc: Exception, api_key: str | None) -> dict[str, Any]:
         reason = reason or error_data.get("status") or error_data.get("reason")
         message = error_data.get("message") or message
 
+    headers = {}
+    if response is not None:
+        response_headers = getattr(response, "headers", {}) or {}
+        for key in ("content-type", "x-request-id", "x-goog-request-id", "date"):
+            try:
+                value = response_headers.get(key)
+            except Exception:
+                value = None
+            if value:
+                headers[key] = _redact(value, api_key)
+
+    diagnostic = details if details is not None else raw_body
     return {
         "status": int(status_code) if status_code is not None else 0,
         "reason": _redact(reason, api_key),
         "message": _redact(message, api_key),
+        "response_body": _redact(json.dumps(diagnostic, ensure_ascii=False) if isinstance(diagnostic, (dict, list)) else diagnostic, api_key) if diagnostic is not None else "",
+        "response_headers": headers,
+        "exception_type": type(exc).__name__,
     }
 
 
