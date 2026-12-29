@@ -5,7 +5,7 @@ const {
   default: makeWASocket,
   fetchLatestBaileysVersion,
   DisconnectReason
-} = require("@whiskeysockets/baileys");
+} = require("@flexisystems/baileys");
 const config = require("../config");
 const { runTask } = require("../agent/orchestrator");
 const auth = require("./neon-auth");

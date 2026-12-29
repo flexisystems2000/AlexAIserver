@@ -1,7 +1,7 @@
 "use strict";
 
 const crypto = require("node:crypto");
-const { BufferJSON, initAuthCreds, proto } = require("@whiskeysockets/baileys");
+const { BufferJSON, initAuthCreds, proto } = require("@flexisystems/baileys");
 const { Client } = require("pg");
 const config = require("../config");
 const { pool } = require("../db/pool");
