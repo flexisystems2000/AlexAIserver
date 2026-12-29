@@ -84,6 +84,7 @@ async function main() {
 
   const settings = {
     apiKey,
+    agentModel: process.env.ANTIGRAVITY_AGENT_MODEL || "gemini-3.8-flash",
     maxRetries: 2,
     requestTimeoutMs: 90000
   };
@@ -177,8 +178,15 @@ async function main() {
   process.stdout.write([
     "ANTIGRAVITY_LIVE_SMOKE_OK",
     "provider=google-antigravity",
+    "configured_model=" + settings.agentModel,
     "first_model=" + first.model,
+    "first_model_failures=" + JSON.stringify((first.failures || []).map(item => ({
+      model: item.model, status: item.status, reason: item.reason, message: item.message
+    }))),
     "continuation_model=" + second.model,
+    "continuation_model_failures=" + JSON.stringify((second.failures || []).map(item => ({
+      model: item.model, status: item.status, reason: item.reason, message: item.message
+    }))),
     "repository=" + repository,
     "branch=" + branch,
     "path=" + path,
