@@ -117,7 +117,6 @@ async function startWhatsApp() {
       version,
       logger,
       auth: state,
-      browser: ["Devora AI", "Chrome", "1.0.0"],
       markOnlineOnConnect: false,
       syncFullHistory: false,
       connectTimeoutMs: 60000,
@@ -169,7 +168,7 @@ async function startWhatsApp() {
       if (connection === "close") {
         const disconnectError = lastDisconnect?.error;
         const code = disconnectError?.output?.statusCode ?? disconnectError?.statusCode;
-        logger.warn({ code, error: disconnectError?.message }, "WhatsApp connection closed.");
+        logger.warn({ code, error: disconnectError?.message, output: disconnectError?.output || null }, "WhatsApp connection closed.");
 
         socket = null;
         socketReadyPromise = null;
@@ -233,6 +232,13 @@ async function requestPairingCode(phoneNumber) {
   }
   if (socket !== currentSocket) {
     throw new Error("WhatsApp connection changed while preparing the pairing code. Retry once the connection is ready.");
+  }
+
+  // A "connecting" event only means the socket is being initialized. Give the
+  // WebSocket handshake time to settle before asking WhatsApp to register a device.
+  await new Promise(resolve => setTimeout(resolve, 3000));
+  if (socket !== currentSocket) {
+    throw new Error("WhatsApp disconnected before the pairing request could be sent. Refresh the connection and retry.");
   }
 
   const code = await currentSocket.requestPairingCode(phone);
