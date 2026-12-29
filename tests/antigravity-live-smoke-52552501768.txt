@@ -1,0 +1,1 @@
+Google Antigravity hosted-agent tool round-trip verified in GitHub Actions run 52552501768.
