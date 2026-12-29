@@ -195,12 +195,19 @@ async function runModelTeam(task) {
   }));
 
   const usable = results.filter(item => item.findings);
-  if (!usable.length) return { enabled: true, skipped: true, reason: "No advisory worker returned findings.", workers: results };
-
+  // Teamwork and fallback are deliberately independent: Antigravity always
+  // receives the original task, even when every advisory provider is down.
+  // Successful specialists enrich its context; failed specialists never gate it.
+  const specialistContext = usable.length
+    ? usable.map(item => "[" + item.role + " / " + item.provider + " / " + item.model + "]\n" + item.findings).join("\n\n")
+    : "No specialist returned usable findings. All specialist failures are listed below. Continue independently from the original task and do not infer missing findings.";
+  const unavailableContext = results.filter(item => item.unavailable).map(item =>
+    "[" + item.role + " / " + item.provider + " / " + item.model + "] unavailable: " + item.reason
+  ).join("\n");
   const synthesisMessages = [
-    { role: "system", content: "You are Gemini, the senior engineering reviewer using Google Antigravity. Reconcile the independent findings. Separate verified facts from assumptions, identify disagreements, and produce a concise execution brief with recommended steps, risks, and tests. Do not claim repository inspection or execution. You have no tools and must not issue commands." },
-    { role: "user", content: brief + "\n\nIndependent specialist findings:\n" +
-      usable.map(item => "[" + item.role + " / " + item.provider + " / " + item.model + "]\n" + item.findings).join("\n\n") }
+    { role: "system", content: "You are Gemini, the senior engineering reviewer using Google Antigravity. You are an independent member of Devora's engineering team and also its final AI fallback. Reconcile any available independent findings, but NEVER depend on them. If none are available, work independently from the original task. Separate verified facts from assumptions, identify disagreements, and produce a concise execution brief with recommended steps, risks, and tests. Do not claim repository inspection or execution. You have no tools and must not issue commands." },
+    { role: "user", content: brief + "\n\nIndependent specialist findings (may be empty):\n" + specialistContext +
+      (unavailableContext ? "\n\nUnavailable specialists:\n" + unavailableContext : "") }
   ];
 
   try {
