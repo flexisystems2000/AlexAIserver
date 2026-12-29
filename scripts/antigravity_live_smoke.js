@@ -104,8 +104,23 @@ async function main() {
     content,
     message
   };
-  if (!Object.entries(expected).every(([key, value]) => args[key] === value) ||
-      Object.keys(args).some(key => !Object.prototype.hasOwnProperty.call(expected, key))) {
+  const expectedKeys = Object.keys(expected).sort();
+  const actualKeys = Object.keys(args).sort();
+  const mismatches = expectedKeys
+    .filter(key => args[key] !== expected[key])
+    .map(key => ({
+      key,
+      expected: String(expected[key]).slice(0, 240),
+      actual: args[key] === undefined ? "<missing>" : String(args[key]).slice(0, 240)
+    }));
+  const extraKeys = actualKeys.filter(key => !Object.prototype.hasOwnProperty.call(expected, key));
+  if (mismatches.length || extraKeys.length) {
+    process.stderr.write("ANTIGRAVITY_TOOL_ARGUMENT_DIAGNOSTIC: " + JSON.stringify({
+      expected_keys: expectedKeys,
+      actual_keys: actualKeys,
+      mismatches,
+      extra_keys: extraKeys
+    }) + "\\n");
     throw new Error("Antigravity returned function arguments outside the smoke-test allowlist.");
   }
 
