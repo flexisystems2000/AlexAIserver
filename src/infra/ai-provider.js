@@ -48,7 +48,12 @@ function compactToolOutput(content, allowance) {
     const parsed = JSON.parse(content);
     const compacted = JSON.stringify(reduceJson(parsed));
     if (compacted.length <= allowance) return compacted;
-    return clipString(compacted, allowance);
+    if (allowance < 80) return "[Tool output omitted to fit evidence budget.]";
+    return JSON.stringify({
+      compacted: true,
+      original_characters: content.length,
+      preview: clipString(compacted, allowance - 80)
+    });
   } catch {
     const lines = content.split(/\r?\n/);
     const important = lines.filter(line => IMPORTANT_EVIDENCE.test(line));
