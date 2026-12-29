@@ -160,6 +160,27 @@ class AntigravityWorkerTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     worker.run_request(payload(level), client_factory=lambda **_: self.fail("network client created"))
 
+    def test_structured_interactions_error_body_is_classified(self):
+        class Response:
+            status_code = 400
+
+            def json(self):
+                return {}
+
+        class Error:
+            response = Response()
+            body = {
+                "error": {
+                    "status": "INVALID_ARGUMENT",
+                    "message": "Unsupported generation setting.",
+                }
+            }
+
+        result = worker._error_payload(Error(), "test-secret")
+        self.assertEqual(result["status"], 400)
+        self.assertEqual(result["reason"], "INVALID_ARGUMENT")
+        self.assertEqual(result["message"], "Unsupported generation setting.")
+
     def test_sdk_client_and_interaction_request_configuration(self):
         fake = FakeClient()
 
