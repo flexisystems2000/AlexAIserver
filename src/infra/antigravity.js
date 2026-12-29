@@ -139,12 +139,14 @@ async function askModel(messages, tools, settings = {}) {
   const primaryModel = String(settings.agentModel || PRIMARY_MODEL).trim() || PRIMARY_MODEL;
   for (const model of [...new Set([primaryModel, FALLBACK_MODEL])]) {
     let attempt = 0;
+    let resumeInteractionId = "";
     while (true) {
       try {
         const result = await worker({
           model,
           messages,
-          tools
+          tools,
+          ...(resumeInteractionId ? { interaction_id: resumeInteractionId } : {})
         }, { timeoutMs: settings.requestTimeoutMs });
         const status = String(result.interaction?.status || "");
         if (["failed", "incomplete", "budget_exceeded", "cancelled"].includes(status)) {
@@ -165,6 +167,10 @@ async function askModel(messages, tools, settings = {}) {
         };
       } catch (error) {
         const classification = classifyError(error);
+        // A polling timeout includes Google's already-created interaction ID.
+        // Reuse it on retry so we continue waiting for the same work instead
+        // of submitting a duplicate continuation interaction.
+        if (error.interactionId) resumeInteractionId = String(error.interactionId);
         failures.push({
           provider: "google-antigravity",
           model,
