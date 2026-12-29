@@ -4,18 +4,17 @@ Devora is an autonomous developer agent with WhatsApp (Baileys) as its interface
 
 ## AI provider routing
 
-Devora supports four OpenAI-compatible providers:
+Devora uses a strict provider order:
 
-1. xKiro: numbered models `XKIRO_MODEL_1`, `XKIRO_MODEL_2`, etc.
-2. OpenRouter: preserves the existing `OPENROUTER_MODEL` and comma-separated `OPENROUTER_FALLBACK_MODELS` variables.
-3. Google AI Studio: preserves the existing `GEMINI_MODEL` variable (and optional comma-separated `GEMINI_FALLBACK_MODELS`).
-4. Groq: numbered models `GROQ_MODEL_1`, `GROQ_MODEL_2`, etc., as an emergency lane for small prompts only.
+1. xKiro: configured through `XKIRO_MODEL_1`, `XKIRO_MODEL_2`, etc.
+2. OpenRouter: configured through `OPENROUTER_MODEL` and comma-separated `OPENROUTER_FALLBACK_MODELS`.
+3. Google Antigravity hosted agent through the Gemini Interactions API. This is the only Gemini fallback.
 
-Prompts estimated at or above `AI_LARGE_PROMPT_THRESHOLD` go directly to OpenRouter, then Gemini. Smaller prompts start with xKiro, then OpenRouter, then Gemini, then Groq if below `AI_GROQ_MAX_PROMPT_TOKENS`. The prompt-size estimator is a byte/character heuristic, not an exact tokenizer; provider context and quota limits still apply.
+The Antigravity hosted agent is `antigravity-preview-09-2026`. Devora tries `gemini-3.8-flash`, then `gemini-3.5-flash-lite` on the same hosted-agent path. The thinking level defaults to `medium` and can be set with `ANTIGRAVITY_THINKING_LEVEL=low|medium|high`. The Python SDK is pinned to `google-genai==3.12.0`; its client is configured for API version `v1beta`.
 
-Each provider tries its configured models in order. The same message history and tool definitions are passed to the next eligible model/provider. OpenRouter requests include application attribution headers. Configure any desired spend limit in OpenRouter account settings; environment variables alone cannot enforce billing limits.
+The Interactions adapter translates Devora's conversation history and dynamically loaded function schemas into Interactions steps. Function-call steps are normalized back into Devora's existing tool-call envelope; Devora continues to execute GitHub, Supabase, Vercel, Resend and Sandbox tools on the host, then sends function-result steps on the next model turn. Neon remains the task, event, memory and WhatsApp-auth persistence layer.
 
-Model IDs must be currently supported by the respective provider and support the features Devora uses, especially tool calling. Verify model names and free-tier quotas against provider catalogues before relying on them.
+The prompt-size estimator is a byte/character heuristic, not an exact tokenizer. Devora retains its conservative 60,000-token prompt safety budget, below the hosted agent's stated automatic context-compaction threshold. OpenRouter requests include application attribution headers.
 
 ## Existing infrastructure and integrations
 
