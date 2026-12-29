@@ -274,14 +274,32 @@ async function askModel(messages, tools) {
 
   if (successful.length) {
     const selected = successful[0];
+    const peerResults = successful.map(item => ({
+      provider: item.provider || "google-antigravity",
+      model: item.model || null,
+      message: item.message
+    }));
+    const peerFindings = peerResults.slice(1).map(item => {
+      const content = typeof item.message?.content === "string"
+        ? item.message.content
+        : "";
+      return content.trim()
+        ? "[" + item.provider + " / " + item.model + "] " + clipString(content, 1800)
+        : "";
+    }).filter(Boolean);
+    const coordinatedMessage = { ...selected.message };
+    if (peerFindings.length) {
+      coordinatedMessage.content = [
+        typeof coordinatedMessage.content === "string" ? coordinatedMessage.content : "",
+        "Independent peer model findings (advisory; verify before acting):",
+        ...peerFindings
+      ].filter(Boolean).join("\n\n");
+    }
     return {
       ...selected,
+      message: coordinatedMessage,
       fallback: selected.provider === "google-antigravity" || failures.length > 0,
-      peerResults: successful.map(item => ({
-        provider: item.provider || "google-antigravity",
-        model: item.model || null,
-        message: item.message
-      })),
+      peerResults,
       failures,
       estimatedPromptTokens: promptTokens,
       largePrompt
