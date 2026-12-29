@@ -52,9 +52,10 @@ def main() -> int:
     github_token = require(os.environ.get("GITHUB_TOKEN"), "GITHUB_TOKEN")
     repository = require(os.environ.get("GITHUB_REPOSITORY"), "GITHUB_REPOSITORY")
     run_id = require(os.environ.get("GITHUB_RUN_ID"), "GITHUB_RUN_ID")
+    attempt = os.environ.get("GITHUB_RUN_ATTEMPT", "1")
     owner, repo = repository.split("/", 1)
 
-    branch = f"test/antigravity-live-{run_id}"
+    branch = f"test/antigravity-live-{run_id}-{attempt}"
     path = f"tests/antigravity-live-smoke-{run_id}.txt"
     content = f"Google Antigravity hosted-agent tool round-trip verified in GitHub Actions run {run_id}.\n"
     message = f"Verify Antigravity live tool round-trip ({run_id})"
@@ -140,6 +141,8 @@ def main() -> int:
         )
 
     call = calls[0]
+    if not call.get("id"):
+        raise RuntimeError("Antigravity function call did not include a call ID.")
     args = call.get("arguments") or {}
     expected = {
         "repository_full_name": repository,
@@ -166,6 +169,14 @@ def main() -> int:
     commit_sha = commit_result.get("commit", {}).get("sha")
     if not commit_sha:
         raise RuntimeError("GitHub accepted no commit SHA for the direct contents update.")
+    verified_file = github_request(
+        "GET",
+        f"{api_root}/contents/{encoded_path}?ref={urllib.parse.quote(branch, safe='')}",
+        github_token,
+    )
+    verified_content = base64.b64decode(verified_file.get("content", "")).decode("utf-8")
+    if verified_content != content:
+        raise RuntimeError("GitHub file verification did not match the committed smoke-test content.")
 
     assistant_message = {
         "role": "assistant",
