@@ -180,7 +180,9 @@ main().catch(error => {
         message: failure.message,
         exception_type: failure.exception_type,
         response_body: failure.response_body,
-        response_headers: failure.response_headers
+        response_headers: failure.response_headers,
+        response_type: failure.response_type,
+        exception_attributes: failure.exception_attributes
       };
       process.stderr.write("ANTIGRAVITY_PROVIDER_FAILURE: " + JSON.stringify(diagnostic).slice(0, 3500) + "\n");
     }
