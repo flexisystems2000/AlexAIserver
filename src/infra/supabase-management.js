@@ -67,7 +67,7 @@ async function request(path, { method = "GET", query, body } = {}) {
     error.status = response.status;
     throw error;
   }
-  return data;
+  return redact(data);
 }
 
 async function executeTool(name, args = {}) {
