@@ -114,10 +114,9 @@ def build_request(payload: dict[str, Any]) -> dict[str, Any]:
         "system_instruction": "\n\n".join(system_parts),
         "input": steps,
         "tools": function_tools,
-        # The 3.12.0 SDK's agent overload omits generation_config and rejects
-        # passing it as a normal kwarg with agent_config. extra_body is merged
-        # into the serialized request body after SDK validation.
-        "extra_body": {"generation_config": {"thinking_level": thinking_level}},
+        # Antigravity Interactions accepts thinking_level as a top-level
+        # request field. generation_config is not part of this agent request schema.
+        "extra_body": {"thinking_level": thinking_level},
     }
     return request
 
