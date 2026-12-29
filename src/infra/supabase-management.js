@@ -12,9 +12,29 @@ function cleanError(value) {
     .slice(0, 1200);
 }
 
+function redact(value, depth = 0) {
+  if (depth > 8 || value == null) return value;
+  if (Array.isArray(value)) return value.map(item => redact(item, depth + 1));
+  if (typeof value !== "object") return value;
+  const output = {};
+  for (const [key, item] of Object.entries(value)) {
+    if (/(?:secret|password|access.?token|refresh.?token|service.?role|anon.?key|private.?key|connection.?string|jwt.?secret)/i.test(key)) {
+      output[key] = "[REDACTED]";
+    } else {
+      output[key] = redact(item, depth + 1);
+    }
+  }
+  return output;
+}
+
 async function request(path, { method = "GET", query, body } = {}) {
-  if (!path.startsWith("/v1/") || path.includes("..")) {
+  if (typeof path !== "string" || !path.startsWith("/v1/") ||
+      path.includes("..") || path.includes("?") || path.includes("#") ||
+      path.startsWith("/v1/oauth/")) {
     throw new Error("Invalid Supabase Management API path.");
+  }
+  if (!["GET", "POST", "PATCH", "PUT", "DELETE"].includes(method)) {
+    throw new Error("Unsupported Supabase Management API method.");
   }
   const token = await getAccessToken();
   const url = new URL(API + path);
@@ -79,6 +99,14 @@ async function executeTool(name, args = {}) {
       return request("/v1/projects/" + encodeURIComponent(args.project_ref) + "/database/query", {
         method: "POST",
         body: { query: args.query }
+      });
+
+    case "supabase_management_api":
+      if (!args.path) throw new Error("path is required.");
+      return request(args.path, {
+        method: args.method || "GET",
+        query: args.query,
+        body: args.body
       });
 
     default:
