@@ -1,3 +1,4 @@
+import inspect
 import os
 import sys
 import unittest
@@ -82,6 +83,34 @@ class FakeClient:
 
 
 class AntigravityWorkerTests(unittest.TestCase):
+    def test_installed_sdk_client_and_interaction_method_signatures(self):
+        from google import genai
+
+        client = genai.Client(
+            api_key="test-key",
+            http_options={
+                "api_version": "v1beta",
+                "retry_options": {"attempts": 1},
+            },
+        )
+        try:
+            create_parameters = inspect.signature(
+                client.interactions.create
+            ).parameters
+            get_parameters = inspect.signature(
+                client.interactions.get
+            ).parameters
+            self.assertIn("agent", create_parameters)
+            self.assertIn("agent_config", create_parameters)
+            self.assertIn("extra_body", create_parameters)
+            self.assertIn("id", get_parameters)
+            self.assertTrue(hasattr(client.interactions, "delete"))
+            # SDK 3.12.0 has no synchronous interactions.cancel method.
+            # Cancellation is available on the websocket interaction object.
+            self.assertFalse(hasattr(client.interactions, "cancel"))
+        finally:
+            client.close()
+
     def test_build_request_uses_exact_hosted_agent_and_top_level_generation_config(self):
         request = worker.build_request(payload())
         self.assertEqual(request["agent"], "antigravity-preview-09-2026")
