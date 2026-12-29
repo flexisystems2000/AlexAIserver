@@ -72,10 +72,9 @@ async function request(path, { method = "GET", query, body } = {}) {
 }
 
 async function diagnoseConnection() {
+  const token = await getAccessToken();
   const credentials = await integrationStorage.getOAuthCredentials("supabase");
   if (!credentials) return { connected: false, reason: "No active Supabase OAuth grant is stored." };
-
-  const token = await getAccessToken();
   async function inspect(path) {
     const response = await fetch(API + path, {
       headers: { Authorization: "Bearer " + token, Accept: "application/json" },
@@ -106,6 +105,9 @@ async function diagnoseConnection() {
 
 async function executeTool(name, args = {}) {
   switch (name) {
+    case "supabase_connection_diagnostics":
+      return diagnoseConnection();
+
     case "supabase_list_organizations":
       return request("/v1/organizations");
 
