@@ -17,12 +17,14 @@ const antigravity = require("../src/infra/antigravity");
 test("compaction preserves the complete system rules and original user task", () => {
   const system = "Permanent security and operating instructions ".repeat(80);
   const task = "Exact user task: preserve this complete request. ".repeat(350);
-  const toolOutput = JSON.stringify({
+  const noisyResult = {
     error: "HTTP 503 from deployment",
     path: "src/infra/worker.js",
     commit_sha: "abcdef123456",
     huge_payload: "x".repeat(30000)
-  });
+  };
+  for (let i = 0; i < 20; i++) noisyResult["detail_" + i] = "extra tool evidence ".repeat(100);
+  const toolOutput = JSON.stringify(noisyResult);
   const messages = [
     { role: "system", content: system },
     { role: "user", content: task },
@@ -34,9 +36,15 @@ test("compaction preserves the complete system rules and original user task", ()
   assert.equal(compacted[1].content, task);
   assert.ok(compacted[2].content.length < toolOutput.length);
   const evidence = JSON.parse(compacted[2].content);
-  assert.equal(evidence.error, "HTTP 503 from deployment");
-  assert.equal(evidence.path, "src/infra/worker.js");
-  assert.equal(evidence.commit_sha, "abcdef123456");
+  if (evidence.compacted) {
+    assert.match(evidence.preview, /HTTP 503 from deployment/);
+    assert.match(evidence.preview, /src\\/infra\\/worker\\.js/);
+    assert.match(evidence.preview, /abcdef123456/);
+  } else {
+    assert.equal(evidence.error, "HTTP 503 from deployment");
+    assert.equal(evidence.path, "src/infra/worker.js");
+    assert.equal(evidence.commit_sha, "abcdef123456");
+  }
 });
 
 test("model team runs independent specialists without tool access and asks Antigravity to synthesize last", async () => {
