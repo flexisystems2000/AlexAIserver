@@ -38,7 +38,7 @@ test("compaction preserves the complete system rules and original user task", ()
   const evidence = JSON.parse(compacted[2].content);
   if (evidence.compacted) {
     assert.match(evidence.preview, /HTTP 503 from deployment/);
-    assert.match(evidence.preview, /src\\/infra\\/worker\\.js/);
+    assert.ok(evidence.preview.includes("src/infra/worker.js"));
     assert.match(evidence.preview, /abcdef123456/);
   } else {
     assert.equal(evidence.error, "HTTP 503 from deployment");
