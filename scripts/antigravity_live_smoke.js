@@ -106,8 +106,15 @@ async function main() {
   };
   const expectedKeys = Object.keys(expected).sort();
   const actualKeys = Object.keys(args).sort();
+  const normalizedArgs = { ...args };
+  // Hosted agents may add sentence-ending punctuation to a natural-language
+  // commit message. Normalize that one harmless formatting difference only;
+  // repository, branch, path, content, and all keys remain exact.
+  if (typeof normalizedArgs.message === "string") {
+    normalizedArgs.message = normalizedArgs.message.replace(/[.!?]$/, "");
+  }
   const mismatches = expectedKeys
-    .filter(key => args[key] !== expected[key])
+    .filter(key => normalizedArgs[key] !== expected[key])
     .map(key => ({
       key,
       expected: String(expected[key]).slice(0, 240),
