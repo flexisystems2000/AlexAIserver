@@ -38,8 +38,25 @@ def build_request(payload: dict[str, Any]) -> dict[str, Any]:
     steps: list[dict[str, Any]] = []
     call_names: dict[str, str] = {}
 
-    for message in payload.get("messages") or []:
+    messages = payload.get("messages") or []
+    # Interactions API continuations must resume the prior interaction rather
+    # than replaying its function_call as a new input step. The Node adapter
+    # attaches the interaction ID to the assistant message that produced it.
+    previous_interaction_id = None
+    resume_after = -1
+    for index, message in enumerate(messages):
+        if message.get("role") == "assistant" and message.get("_antigravityInteractionId"):
+            previous_interaction_id = str(message["_antigravityInteractionId"])
+            resume_after = index
+
+    for index, message in enumerate(messages):
         role = message.get("role")
+        if previous_interaction_id and index <= resume_after:
+            if role == "system":
+                content = _text_content(message.get("content"))
+                if content:
+                    system_parts.append(content)
+            continue
         content = _text_content(message.get("content"))
         if role == "system":
             if content:
@@ -110,6 +127,8 @@ def build_request(payload: dict[str, Any]) -> dict[str, Any]:
         "input": steps,
         "tools": function_tools,
     }
+    if previous_interaction_id:
+        request["previous_interaction_id"] = previous_interaction_id
     return request
 
 
@@ -284,6 +303,7 @@ def run_request(payload: dict[str, Any], client_factory=None) -> dict[str, Any]:
             agent=request["agent"],
             environment=request["environment"],
             agent_config=request["agent_config"],
+            **({"previous_interaction_id": request["previous_interaction_id"]} if request.get("previous_interaction_id") else {}),
             background=True,
             system_instruction=request["system_instruction"],
             input=request["input"],
