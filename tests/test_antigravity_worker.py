@@ -179,6 +179,8 @@ class AntigravityWorkerTests(unittest.TestCase):
                 "authorization": "must-not-be-copied",
             }
             text = '{"error":{"status":"NOT_FOUND","message":"agent unavailable"}}'
+            url = "https://generativelanguage.googleapis.com/v1beta1/interactions?key=secret"
+            request = type("Request", (), {"method": "POST"})()
 
         class SDKError(Exception):
             def __init__(self):
@@ -195,6 +197,8 @@ class AntigravityWorkerTests(unittest.TestCase):
         self.assertNotIn("authorization", result["response_headers"])
         self.assertIn("response", result["exception_attributes"])
         self.assertTrue(result["response_type"].endswith(".Response"))
+        self.assertEqual(result["response_method"], "POST")
+        self.assertEqual(result["response_url"], "https://generativelanguage.googleapis.com/v1beta1/interactions")
 
     def test_sdk_client_and_interaction_request_configuration(self):
         fake = FakeClient()
