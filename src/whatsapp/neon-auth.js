@@ -43,13 +43,17 @@ async function acquireConnectionLease() {
   const client = await pool.connect();
   try {
     const result = await client.query(
-      "SELECT pg_try_advisory_lock(19021, 1) AS acquired"
+      "SELECT pg_try_advisory_lock(19021, 1) AS acquired, pg_backend_pid() AS backend_pid"
     );
     if (!result.rows[0]?.acquired) {
+      logger.warn({ backendPid: result.rows[0]?.backend_pid ?? null },
+        "WhatsApp connection lease is owned by another PostgreSQL session.");
       client.release();
       return false;
     }
     leaseClient = client;
+    logger.info({ backendPid: result.rows[0]?.backend_pid ?? null, processId: process.pid },
+      "WhatsApp connection lease acquired.");
     return true;
   } catch (error) {
     client.release();
@@ -62,7 +66,9 @@ async function releaseConnectionLease() {
   const client = leaseClient;
   leaseClient = null;
   try {
-    await client.query("SELECT pg_advisory_unlock(19021, 1)");
+    const result = await client.query("SELECT pg_advisory_unlock(19021, 1) AS released");
+    logger.info({ released: result.rows[0]?.released ?? null, processId: process.pid },
+      "WhatsApp connection lease release attempted.");
   } finally {
     client.release();
   }
