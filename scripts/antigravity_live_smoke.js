@@ -96,6 +96,7 @@ async function main() {
   }
 
   const call = calls[0];
+  if (!call.id) throw new Error("Antigravity function call did not include a call ID.");
   const args = JSON.parse(call.function.arguments || "{}");
   const expected = {
     repository_full_name: repository,
@@ -104,7 +105,8 @@ async function main() {
     content,
     message
   };
-  if (JSON.stringify(args) !== JSON.stringify(expected)) {
+  if (!Object.entries(expected).every(([key, value]) => args[key] === value) ||
+      Object.keys(args).some(key => !Object.prototype.hasOwnProperty.call(expected, key))) {
     throw new Error("Antigravity returned function arguments outside the smoke-test allowlist.");
   }
 
@@ -154,7 +156,8 @@ async function main() {
   process.stdout.write([
     "ANTIGRAVITY_LIVE_SMOKE_OK",
     "provider=google-antigravity",
-    "model=" + second.model,
+    "first_model=" + first.model,
+    "continuation_model=" + second.model,
     "repository=" + repository,
     "branch=" + branch,
     "path=" + path,
