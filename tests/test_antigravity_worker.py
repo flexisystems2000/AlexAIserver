@@ -100,6 +100,9 @@ class AntigravityWorkerTests(unittest.TestCase):
             get_parameters = inspect.signature(
                 client.interactions.get
             ).parameters
+            cancel_parameters = inspect.signature(
+                client.interactions.cancel
+            ).parameters
             # Runtime implementation accepts generated operation fields via **body;
             # overloads document agent/agent_config, while extra_body is explicit.
             self.assertIn("body", create_parameters)
@@ -109,10 +112,8 @@ class AntigravityWorkerTests(unittest.TestCase):
             )
             self.assertIn("extra_body", create_parameters)
             self.assertIn("id", get_parameters)
+            self.assertIn("id", cancel_parameters)
             self.assertTrue(hasattr(client.interactions, "delete"))
-            # SDK 3.12.0 has no synchronous interactions.cancel method.
-            # Cancellation is available on the websocket interaction object.
-            self.assertFalse(hasattr(client.interactions, "cancel"))
         finally:
             client.close()
 
