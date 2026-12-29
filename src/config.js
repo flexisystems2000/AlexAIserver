@@ -36,7 +36,10 @@ const config = {
   supabase: {
     url: (process.env.SUPABASE_URL || "").replace(/\/$/, ""),
     serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY || "",
-    schema: process.env.SUPABASE_SCHEMA || "devora"
+    schema: process.env.SUPABASE_SCHEMA || "devora",
+    oauthClientId: process.env.SUPABASE_OAUTH_CLIENT_ID || "",
+    oauthClientSecret: process.env.SUPABASE_OAUTH_CLIENT_SECRET || "",
+    oauthCallbackUrl: process.env.SUPABASE_OAUTH_CALLBACK_URL || "https://devora-ai-gtoj.onrender.com/api/supabase/oauth/callback"
   },
   resend: {
     apiKey: process.env.RESEND_API_KEY || ""
