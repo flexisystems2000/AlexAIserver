@@ -133,6 +133,36 @@ async function getOAuthAccessToken(provider) {
   return decryptSecret(row.access_token_ciphertext);
 }
 
+async function getOAuthCredentials(provider) {
+  const row = await getIntegration(provider);
+  if (!row || row.status !== "connected" || !row.access_token_ciphertext) return null;
+  return {
+    accessToken: decryptSecret(row.access_token_ciphertext),
+    refreshToken: decryptSecret(row.refresh_token_ciphertext),
+    expiresAt: row.token_expires_at,
+    accountLabel: row.account_label,
+    scopes: row.scopes || [],
+    metadata: row.metadata || {}
+  };
+}
+
+async function disconnectIntegration(provider) {
+  const now = new Date().toISOString();
+  await request("integrations", {
+    method: "PATCH",
+    query: "provider=eq." + encodeURIComponent(provider),
+    body: {
+      status: "disconnected",
+      access_token_ciphertext: null,
+      refresh_token_ciphertext: null,
+      credential_ciphertext: null,
+      token_expires_at: null,
+      updated_at: now
+    },
+    prefer: "return=minimal"
+  });
+}
+
 async function recordEvent({ provider, eventType, status = "info", message = "", metadata = {} }) {
   if (!provider || !eventType) throw new Error("provider and eventType are required.");
   return request("integration_events", {
@@ -143,5 +173,5 @@ async function recordEvent({ provider, eventType, status = "info", message = "",
 
 module.exports = {
   enabled, checkConnection, listIntegrations, getIntegration,
-  saveOAuthIntegration, saveCredentialIntegration, getIntegrationCredential, getOAuthAccessToken, encryptSecret, decryptSecret, recordEvent
+  saveOAuthIntegration, saveCredentialIntegration, getIntegrationCredential, getOAuthAccessToken, getOAuthCredentials, disconnectIntegration, encryptSecret, decryptSecret, recordEvent
 };
