@@ -118,7 +118,8 @@ function toAssistantMessage(interaction) {
   return {
     role: "assistant",
     content: content || "",
-    ...(calls.length ? { tool_calls: calls } : {})
+    ...(calls.length ? { tool_calls: calls } : {}),
+    ...(interaction.id ? { _antigravityInteractionId: String(interaction.id) } : {})
   };
 }
 
@@ -154,6 +155,7 @@ async function askModel(messages, tools, settings = {}) {
           provider: "google-antigravity",
           model,
           interactionId: result.interaction?.id || null,
+          interactionStatus: result.interaction?.status || null,
           fallback: true,
           failures
         };
