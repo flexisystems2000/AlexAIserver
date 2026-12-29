@@ -74,7 +74,7 @@ function runWorker(payload, options = {}) {
         const apiKey = process.env.GEMINI_API_KEY || "";
         const safeStderr = String(stderr || "")
           .replace(apiKey, apiKey ? "[REDACTED]" : "")
-          .replace(/(authorization\\s*[:=]\\s*bearer\\s+)[^\\s,;]+/ig, "$1[REDACTED]")
+          .replace(/(authorization\s*[:=]\s*bearer\s+)[^\s,;]+/ig, "$1[REDACTED]")
           .replace(/AIza[0-9A-Za-z_-]{20,}/g, "[REDACTED]")
           .trim()
           .slice(-1800);
