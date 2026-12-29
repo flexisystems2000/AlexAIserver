@@ -38,37 +38,109 @@ function isOwner(jid) {
 }
 
 async function handleMessage(message) {
-  // This bot intentionally executes commands only from messages sent by its own account.
-  if (!message.message || message.key.fromMe !== true ||
-      message.key.remoteJid === "status@broadcast") return;
+  const key = message?.key || {};
+  const messageId = key.id || null;
+  const jid = key.remoteJid || null;
+  const fromMe = key.fromMe === true;
+
+  logger.info({
+    messageId, jid, fromMe,
+    hasMessage: Boolean(message?.message),
+    messageTypes: Object.keys(message?.message || {})
+  }, "WhatsApp message received by Devora");
+
+  if (!message?.message) {
+    logger.warn({ messageId, jid, fromMe }, "WhatsApp message ignored: empty payload");
+    return;
+  }
+  if (jid === "status@broadcast") {
+    logger.debug({ messageId }, "WhatsApp status broadcast ignored");
+    return;
+  }
+  if (!fromMe) {
+    logger.debug({ messageId, jid }, "WhatsApp message ignored: fromMe is false");
+    return;
+  }
 
   const activeSocket = socket;
-  if (!activeSocket || !isOwner(activeSocket.user?.id)) return;
+  if (!activeSocket) {
+    logger.error({ messageId, jid }, "WhatsApp command rejected: no active socket");
+    return;
+  }
 
-  const jid = message.key.remoteJid;
+  const linkedJid = activeSocket.user?.id || null;
+  const ownerVerified = isOwner(linkedJid);
+  logger.info({
+    messageId, jid, linkedJid, ownerVerified,
+    configuredOwnerCount: config.whatsapp.ownerJids.length
+  }, "WhatsApp owner verification completed");
+  if (!ownerVerified) {
+    logger.warn({ messageId, jid, linkedJid },
+      "WhatsApp command rejected: linked account is not configured as an owner");
+    return;
+  }
+
   const text = extractText(message).trim();
-  if (!text.startsWith(">")) return;
+  logger.info({
+    messageId, jid, textLength: text.length,
+    commandPrefix: text.startsWith(".") ? "." : text.startsWith(">") ? ">" : null
+  }, "WhatsApp message inspected");
+
+  if (text.toLowerCase() === ".ping") {
+    logger.info({ messageId, jid }, "Devora .ping command accepted");
+    const startedAt = Date.now();
+    try {
+      await activeSocket.sendMessage(jid, {
+        text: `Pong! Devora is online.\nConnection: ${connectionState}\nWhatsApp account: ${normalizeJid(linkedJid)}`
+      });
+      logger.info({ messageId, jid, responseTimeMs: Date.now() - startedAt },
+        "Devora .ping response sent successfully");
+    } catch (error) {
+      logger.error({ err: error, messageId, jid }, "Devora .ping response failed");
+      throw error;
+    }
+    return;
+  }
+
+  if (!text.startsWith(">")) {
+    logger.debug({ messageId, jid }, "WhatsApp message ignored: not a supported command");
+    return;
+  }
 
   const instruction = text.slice(1).trim();
   if (!instruction) {
+    logger.warn({ messageId, jid }, "Empty Devora task command received");
     await activeSocket.sendMessage(jid, {
       text: "Add a task after >. Example: > inspect my repository and identify startup errors."
     });
     return;
   }
 
-  const requesterJid = normalizeJid(activeSocket.user?.id);
-  // Do not send an artificial acknowledgement. Run the task in the background
-  // and send only its actual result when execution finishes.
+  const requesterJid = normalizeJid(linkedJid);
+  logger.info({ messageId, jid, instructionLength: instruction.length },
+    "Devora task execution starting");
+  const taskStartedAt = Date.now();
   try {
     const result = await runTask({ instruction, requesterJid, whatsappJid: jid });
+    logger.info({
+      messageId, jid, taskId: result.taskId,
+      durationMs: Date.now() - taskStartedAt
+    }, "Devora task execution completed");
     if (socket === activeSocket) {
       await activeSocket.sendMessage(jid, {
         text: `Devora task completed\nTask: ${result.taskId}\n\n${result.result}`
       });
+      logger.info({ messageId, jid, taskId: result.taskId },
+        "Devora task result sent to WhatsApp");
+    } else {
+      logger.warn({ messageId, jid, taskId: result.taskId },
+        "Task completed but socket changed before result delivery");
     }
   } catch (error) {
-    logger.error({ err: error }, "Devora task failed");
+    logger.error({
+      err: error, messageId, jid,
+      durationMs: Date.now() - taskStartedAt
+    }, "Devora task failed");
     if (socket === activeSocket) {
       await activeSocket.sendMessage(jid, {
         text: `Devora could not complete the task.\n${error.message}`
@@ -76,7 +148,6 @@ async function handleMessage(message) {
     }
   }
 }
-
 function scheduleReconnect(delay = 5000) {
   if (reconnectTimer || intentionalLogout) return;
   reconnectTimer = setTimeout(() => {
@@ -139,11 +210,15 @@ async function startWhatsApp() {
       saveCreds().catch(error => logger.error({ err: error }, "Could not persist WhatsApp credentials to Neon"));
     });
 
-    currentSocket.ev.on("messages.upsert", ({ messages, type }) => {
-      if (socket !== currentSocket || type !== "notify") return;
+    currentSocket.ev.on("messages.upsert", ({ messages = [], type }) => {
+      logger.info({ type, count: messages.length, socketIsCurrent: socket === currentSocket },
+        "WhatsApp messages.upsert event received");
+      if (socket !== currentSocket || type !== "notify") {
+        logger.debug({ type, count: messages.length }, "WhatsApp upsert batch ignored");
+        return;
+      }
 
-      // Match GMST's non-blocking dispatch: one slow AI task must not hold up
-      // processing of later WhatsApp messages in the same upsert batch.
+      // Dispatch each message independently so a slow AI task cannot block later messages.
       for (const message of messages) {
         void handleMessage(message).catch(error => {
           logger.error({ err: error, messageId: message?.key?.id || null },
