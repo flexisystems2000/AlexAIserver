@@ -9,9 +9,9 @@ const vercel = require("../infra/vercel");
 const aiProvider = require("../infra/ai-provider");
 const toolManager = require("./tool-manager");
 
-const MAX_TOOL_ROUNDS = 10;
+const MAX_TOOL_ROUNDS = 16;
 
-const MAX_TOOL_CALLS = 30;
+const MAX_TOOL_CALLS = 45;
 
 const systemPrompt = `You are Devora, an autonomous software engineering agent operating through WhatsApp.
 You work inside an isolated Vercel Sandbox Linux coding machine. The machine is your coding infrastructure.
