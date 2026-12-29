@@ -281,6 +281,10 @@ def _error_payload(exc: Exception, api_key: str | None) -> dict[str, Any]:
             type(response).__module__ + "." + type(response).__name__
             if response is not None else ""
         ),
+        "interaction_status": str(getattr(exc, "interaction_status", "") or ""),
+        "interaction_id": str(getattr(exc, "interaction_id", "") or "")[:48],
+        "poll_count": int(getattr(exc, "poll_count", 0) or 0),
+        "elapsed_seconds": float(getattr(exc, "elapsed_seconds", 0) or 0),
     }
 
 def run_request(payload: dict[str, Any], client_factory=None) -> dict[str, Any]:
@@ -320,15 +324,37 @@ def run_request(payload: dict[str, Any], client_factory=None) -> dict[str, Any]:
             response = response.model_dump(mode="json", by_alias=True, exclude_none=True)
         if not isinstance(response, dict):
             raise RuntimeError("Interactions API returned an unexpected response shape.")
-        deadline = time.monotonic() + float(payload.get("poll_timeout_seconds") or 80)
+        started_at = time.monotonic()
+        poll_timeout = max(30.0, float(
+            payload.get("poll_timeout_seconds")
+            or os.environ.get("ANTIGRAVITY_POLL_TIMEOUT_SECONDS")
+            or 240
+        ))
+        deadline = started_at + poll_timeout
+        poll_count = 0
+        poll_delay = 1.0
         while response.get("status") in {"queued", "in_progress", "running"}:
+            elapsed = time.monotonic() - started_at
             if time.monotonic() >= deadline:
-                raise TimeoutError("Antigravity background interaction polling timed out.")
-            time.sleep(1.0)
+                status = str(response.get("status") or "unknown")
+                interaction_id = str(response.get("id") or "")
+                error = TimeoutError(
+                    "Antigravity background interaction timed out after "
+                    f"{elapsed:.1f}s; last_status={status}; polls={poll_count}; "
+                    f"interaction_id={interaction_id[:48]}."
+                )
+                error.interaction_status = status
+                error.interaction_id = interaction_id[:48]
+                error.poll_count = poll_count
+                error.elapsed_seconds = round(elapsed, 1)
+                raise error
+            time.sleep(min(poll_delay, max(0.1, deadline - time.monotonic())))
             current = client.interactions.get(id=response["id"])
+            poll_count += 1
             response = current.model_dump(mode="json", by_alias=True, exclude_none=True) if hasattr(current, "model_dump") else current
             if not isinstance(response, dict):
                 raise RuntimeError("Interactions API polling returned an unexpected response shape.")
+            poll_delay = min(5.0, poll_delay * 1.5)
         return {
             "ok": True,
             "interaction": response,
