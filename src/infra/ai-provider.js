@@ -146,10 +146,9 @@ async function askModel(messages, tools) {
   const gemini = { name: "gemini", ...config.ai.gemini };
   const groq = { name: "groq", ...config.ai.groq };
 
-  // Large context goes directly to OpenRouter. Ordinary prompts start with xKiro.
-  const route = largePrompt
-    ? [openrouter, gemini]
-    : [xkiro, openrouter, gemini];
+  // Always give xKiro first opportunity, regardless of prompt size.
+  // If it cannot handle the request, continue through the configured fallbacks.
+  const route = [xkiro, openrouter, gemini];
 
   if (smallEnoughForGroq) route.push(groq);
 
