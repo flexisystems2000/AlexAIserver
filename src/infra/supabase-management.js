@@ -6,14 +6,19 @@ const integrationStorage = require("./supabase");
 const API = "https://api.supabase.com";
 const TIMEOUT_MS = 30000;
 
-// Flexi Educational Consult's intended Supabase project.
-const DEFAULT_PROJECT_REF = process.env.SUPABASE_DEFAULT_PROJECT_REF || "ryvauylmymcvbvvlaceb";
-const ALLOWED_PROJECT_REFS = new Set([DEFAULT_PROJECT_REF, ...(process.env.SUPABASE_ALLOWED_PROJECT_REFS || "").split(",").map(value => value.trim()).filter(Boolean)]);
-
-function resolveProjectRef(value) {
-  const projectRef = String(value || DEFAULT_PROJECT_REF).trim();
-  if (!/^[a-z0-9]{20}$/.test(projectRef)) throw new Error("Invalid Supabase project reference.");
-  if (!ALLOWED_PROJECT_REFS.has(projectRef)) throw new Error("Blocked Supabase project " + projectRef + ". Devora is configured for Flexi project " + DEFAULT_PROJECT_REF + ". Explicitly approve another project through SUPABASE_ALLOWED_PROJECT_REFS before using it.");
+// Project access is determined exclusively by the active Supabase OAuth grant.
+// Never pin this integration to a project belonging to a different account.
+async function assertOAuthProjectAccess(value) {
+  const projectRef = String(value || "").trim();
+  if (!/^[a-z0-9]{20}$/.test(projectRef)) {
+    throw new Error("A valid project_ref is required. First list projects available to the connected Supabase OAuth account.");
+  }
+  const result = await request("/v1/projects");
+  const projects = Array.isArray(result) ? result : result?.projects || [];
+  const match = projects.find(project => String(project?.id || project?.ref || "") === projectRef);
+  if (!match) {
+    throw new Error("Blocked Supabase project " + projectRef + ": it is not listed as accessible to the currently connected Supabase OAuth account. No request was sent to that project.");
+  }
   return projectRef;
 }
 
@@ -125,29 +130,28 @@ async function executeTool(name, args = {}) {
     case "supabase_list_projects": {
       const result = await request("/v1/projects", { query: args.organization_id ? { organization_id: args.organization_id } : undefined });
       const projects = Array.isArray(result) ? result : result?.projects || [];
-      const allowed = projects.filter(project => ALLOWED_PROJECT_REFS.has(String(project?.id || project?.ref || "")));
-      return { projects: allowed, filtered_out: projects.length - allowed.length, preferred_project_ref: DEFAULT_PROJECT_REF };
+      return { projects, account_scope: "active_supabase_oauth_grant" };
     }
 
     case "supabase_get_project":
-      return request("/v1/projects/" + encodeURIComponent(resolveProjectRef(args.project_ref)));
+      return request("/v1/projects/" + encodeURIComponent(await assertOAuthProjectAccess(args.project_ref)));
 
     case "supabase_get_project_health":
-      return request("/v1/projects/" + encodeURIComponent(resolveProjectRef(args.project_ref)) + "/health", { query: args.services ? { services: Array.isArray(args.services) ? args.services.join(",") : args.services } : undefined });
+      return request("/v1/projects/" + encodeURIComponent(await assertOAuthProjectAccess(args.project_ref)) + "/health", { query: args.services ? { services: Array.isArray(args.services) ? args.services.join(",") : args.services } : undefined });
 
     case "supabase_list_edge_functions":
-      return request("/v1/projects/" + encodeURIComponent(resolveProjectRef(args.project_ref)) + "/functions");
+      return request("/v1/projects/" + encodeURIComponent(await assertOAuthProjectAccess(args.project_ref)) + "/functions");
 
     case "supabase_execute_sql":
       if (!args.query) throw new Error("query is required.");
-      return request("/v1/projects/" + encodeURIComponent(resolveProjectRef(args.project_ref)) + "/database/query", { method: "POST", body: { query: args.query } });
+      return request("/v1/projects/" + encodeURIComponent(await assertOAuthProjectAccess(args.project_ref)) + "/database/query", { method: "POST", body: { query: args.query } });
 
     case "supabase_management_api": {
       if (!args.path) throw new Error("path is required.");
       const projectPrefix = "/v1/projects/";
       if (String(args.path).startsWith(projectPrefix)) {
         const projectSegment = String(args.path).slice(projectPrefix.length).split(/[/?#]/)[0];
-        resolveProjectRef(decodeURIComponent(projectSegment));
+        await assertOAuthProjectAccess(decodeURIComponent(projectSegment));
       }
       return request(args.path, { method: args.method || "GET", query: args.query, body: args.body });
     }
