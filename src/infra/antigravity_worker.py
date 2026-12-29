@@ -40,10 +40,6 @@ def build_request(payload: dict[str, Any]) -> dict[str, Any]:
             "ANTIGRAVITY_THINKING_LEVEL must be one of: low, medium, high."
         )
 
-    model = str(payload.get("model") or "gemini-3.8-flash")
-    if model not in {"gemini-3.8-flash", "gemini-3.5-flash-lite"}:
-        raise ValueError("Unsupported Antigravity model.")
-
     system_parts: list[str] = []
     steps: list[dict[str, Any]] = []
     call_names: dict[str, str] = {}
@@ -110,13 +106,10 @@ def build_request(payload: dict[str, Any]) -> dict[str, Any]:
 
     request: dict[str, Any] = {
         "agent": AGENT,
-        "agent_config": {"type": "antigravity", "model": model},
+        "environment": "remote",
         "system_instruction": "\n\n".join(system_parts),
         "input": steps,
         "tools": function_tools,
-        # The google-genai 3.12.0 Interactions API schema documents
-        # thinking_level inside generation_config.
-        "generation_config": {"thinking_level": thinking_level},
     }
     return request
 
@@ -196,7 +189,7 @@ def run_request(payload: dict[str, Any], client_factory=None) -> dict[str, Any]:
     client = factory(
         api_key=api_key,
         http_options={
-            "api_version": "v1beta",
+            "api_version": "v1beta1",
             # Disable SDK retries so Devora can distinguish exhausted quota
             # from transient 429s and apply its own bounded retry policy.
             "retry_options": {"attempts": 1},
@@ -205,14 +198,10 @@ def run_request(payload: dict[str, Any], client_factory=None) -> dict[str, Any]:
     try:
         response = client.interactions.create(
             agent=request["agent"],
-            agent_config=request["agent_config"],
+            environment=request["environment"],
             system_instruction=request["system_instruction"],
             input=request["input"],
             tools=request["tools"],
-            # SDK 3.12.0 rejects generation_config alongside agent when passed
-            # as a typed argument. extra_body merges this field into the same
-            # v1beta request without triggering that client-side exclusivity check.
-            extra_body={"generation_config": request["generation_config"]},
         )
         if hasattr(response, "model_dump"):
             response = response.model_dump(mode="json", by_alias=True, exclude_none=True)
