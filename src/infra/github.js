@@ -102,8 +102,10 @@ function repository(value) {
   return repo;
 }
 
-async function listRepositories({ visibility = "all", affiliation = "owner,collaborator,organization_member", sort = "updated", per_page = 30, page = 1 } = {}) {
-  return request("/user/repos", { query: { visibility, affiliation, sort, per_page: Math.min(Math.max(Number(per_page) || 30, 1), 100), page } });
+async function listRepositories({ affiliation = "owner,collaborator,organization_member", sort = "updated", per_page = 30, page = 1 } = {}) {
+  // Do not accept visibility from the model. Always request all accessible
+  // repositories so malformed enum arguments cannot break repository discovery.
+  return request("/user/repos", { query: { visibility: "all", affiliation, sort, per_page: Math.min(Math.max(Number(per_page) || 30, 1), 100), page } });
 }
 
 async function getRepository({ repository_full_name }) {
