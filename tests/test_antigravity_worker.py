@@ -104,7 +104,7 @@ class AntigravityWorkerTests(unittest.TestCase):
                 client.interactions.cancel
             ).parameters
             # Runtime implementation accepts generated operation fields via **body;
-            # overloads document agent/agent_config, while extra_body is explicit.
+            # overloads document agent/agent_config/generation_config; extra_body remains available.
             self.assertIn("body", create_parameters)
             self.assertEqual(
                 create_parameters["body"].kind,
@@ -117,14 +117,14 @@ class AntigravityWorkerTests(unittest.TestCase):
         finally:
             client.close()
 
-    def test_build_request_uses_exact_hosted_agent_and_top_level_generation_config(self):
+    def test_build_request_uses_exact_hosted_agent_and_documented_generation_config(self):
         request = worker.build_request(payload())
         self.assertEqual(request["agent"], "antigravity-preview-09-2026")
         self.assertEqual(request["agent_config"], {
             "type": "antigravity",
             "model": "gemini-3.8-flash",
         })
-        self.assertEqual(request["extra_body"], {"thinking_level": "medium"})
+        self.assertEqual(request["generation_config"], {"thinking_level": "medium"})
         self.assertEqual(request["tools"][0]["type"], "function")
         self.assertEqual(request["tools"][0]["name"], "github_get_repository")
 
@@ -198,7 +198,7 @@ class AntigravityWorkerTests(unittest.TestCase):
             "type": "antigravity",
             "model": "gemini-3.8-flash",
         })
-        self.assertEqual(fake.interactions.kwargs["extra_body"], {"thinking_level": "medium"})
+        self.assertEqual(fake.interactions.kwargs["generation_config"], {"thinking_level": "medium"})
         self.assertTrue(fake.closed)
 
 
