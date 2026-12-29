@@ -4,6 +4,7 @@ const pino = require("pino");
 const {
   default: makeWASocket,
   fetchLatestBaileysVersion,
+  makeCacheableSignalKeyStore,
   DisconnectReason
 } = require("@whiskeysockets/baileys");
 const config = require("../config");
@@ -111,12 +112,22 @@ async function startWhatsApp() {
     let resolveReady;
     socketReadyPromise = new Promise(resolve => { resolveReady = resolve; });
 
+    // Cache Signal keys in-process while retaining Neon as the durable store.
+    // This avoids repeated database round-trips during group-message decryption.
+    const authState = {
+      creds: state.creds,
+      keys: makeCacheableSignalKeyStore(state.keys, logger)
+    };
+
     const currentSocket = makeWASocket({
       version,
       logger,
-      auth: state,
+      auth: authState,
       markOnlineOnConnect: false,
       syncFullHistory: false,
+      // Initial chat/contact queries repeatedly timed out (HTTP 408) on Render.
+      // Devora handles live messages and does not require the initial full chat list.
+      fireInitQueries: false,
       connectTimeoutMs: 60000,
       keepAliveIntervalMs: 30000
     });
