@@ -84,7 +84,6 @@ async function main() {
 
   const settings = {
     apiKey,
-    thinkingLevel: "medium",
     maxRetries: 2,
     requestTimeoutMs: 90000
   };
