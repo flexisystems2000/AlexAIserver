@@ -36,7 +36,8 @@ Operating rules:
 - You may use ordinary shell commands and tools available in the sandbox. The sandbox is not the production WhatsApp host.`;
 
 function shouldUseModelTeam(instruction, repository) {
-  if (!config.ai.modelTeam.enabled) return false;
+  if (config.ai?.modelTeam?.enabled === false) return false;
+  const minimumScore = Number(config.ai?.modelTeam?.minimumScore || 2);
   const text = String(instruction || "").toLowerCase();
   let score = repository ? 1 : 0;
   const signals = [
@@ -46,7 +47,7 @@ function shouldUseModelTeam(instruction, repository) {
   ];
   for (const pattern of signals) if (pattern.test(text)) score += 1;
   if (text.length >= 500) score += 1;
-  return score >= config.ai.modelTeam.minimumScore;
+  return score >= minimumScore;
 }
 
 async function askModel(messages, taskId, session) {
