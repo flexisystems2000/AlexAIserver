@@ -228,6 +228,48 @@ class AntigravityWorkerTests(unittest.TestCase):
         self.assertEqual(result["response_method"], "POST")
         self.assertEqual(result["response_url"], "https://generativelanguage.googleapis.com/v1beta1/interactions")
 
+    def test_background_interaction_is_polled_until_completed(self):
+        class PollResponse:
+            def __init__(self, status):
+                self.status = status
+
+            def model_dump(self, **kwargs):
+                return {"id": "interaction_poll", "status": self.status, "steps": []}
+
+        class PollInteractions:
+            def __init__(self):
+                self.polls = 0
+
+            def create(self, **kwargs):
+                return PollResponse("queued")
+
+            def get(self, id):
+                self.polls += 1
+                return PollResponse("completed")
+
+        fake = FakeClient()
+        fake.interactions = PollInteractions()
+
+        def factory(**kwargs):
+            return fake
+
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "test-key"}, clear=False), \
+             patch.object(worker.time, "sleep", return_value=None):
+            result = worker.run_request(payload(), client_factory=factory)
+
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["interaction"]["status"], "completed")
+        self.assertEqual(fake.interactions.polls, 1)
+        self.assertTrue(fake.closed)
+
+    def test_poll_timeout_is_configurable_and_reports_last_state(self):
+        source = Path(worker.__file__).read_text(encoding="utf-8")
+        self.assertIn('os.environ.get("ANTIGRAVITY_POLL_TIMEOUT_SECONDS")', source)
+        self.assertIn('or 240', source)
+        self.assertIn('error.interaction_status = status', source)
+        self.assertIn('error.poll_count = poll_count', source)
+        self.assertIn('error.elapsed_seconds = round(elapsed, 1)', source)
+
     def test_sdk_client_and_interaction_request_configuration(self):
         fake = FakeClient()
 
