@@ -4,6 +4,7 @@ const db = require("../db/repository");
 const sandbox = require("../infra/vercel-sandbox");
 const resend = require("../infra/resend");
 const github = require("../infra/github");
+const supabaseManagement = require("../infra/supabase-management");
 const vercel = require("../infra/vercel");
 const aiProvider = require("../infra/ai-provider");
 const toolManager = require("./tool-manager");
@@ -70,6 +71,16 @@ async function executeTool(name, args, taskId, session) {
       tool: name,
       repository: String(args.repository_full_name || "").slice(0, 200),
       path: String(args.path || "").slice(0, 300),
+      success: true
+    });
+    return result;
+  }
+
+  if (name.startsWith("supabase_")) {
+    const result = await supabaseManagement.executeTool(name, args);
+    await db.addEvent(taskId, "supabase_tool", {
+      tool: name,
+      projectRef: String(args.project_ref || "").slice(0, 80),
       success: true
     });
     return result;
