@@ -153,17 +153,37 @@ async function boot() {
 }
 async function shutdown(signal) {
   logger.info({ signal }, "Shutting down Devora without deleting saved WhatsApp credentials.");
-  await stopWhatsApp().catch(() => {});
+
+  // Start the hard-stop deadline BEFORE awaiting WhatsApp/Neon cleanup.
+  // If a stale or stalled Neon connection prevents advisory-lock release,
+  // Render must still be able to terminate this process so the database
+  // releases the session lock and the replacement instance can take over.
+  const forceExitTimer = setTimeout(() => {
+    logger.fatal({ signal }, "Graceful shutdown exceeded 10 seconds; forcing exit so Render can release the WhatsApp connection lease.");
+    process.exit(1);
+  }, 10000);
+
+  try {
+    await stopWhatsApp();
+  } catch (error) {
+    logger.error({ err: error, signal }, "WhatsApp shutdown cleanup failed; continuing with process shutdown.");
+  }
+
   if (server) {
     server.close(async () => {
-      await db.close().catch(() => {});
+      await db.close().catch(error =>
+        logger.error({ err: error }, "Database pool close failed during shutdown.")
+      );
+      clearTimeout(forceExitTimer);
       process.exit(0);
     });
   } else {
-    await db.close().catch(() => {});
+    await db.close().catch(error =>
+      logger.error({ err: error }, "Database pool close failed during shutdown.")
+    );
+    clearTimeout(forceExitTimer);
     process.exit(0);
   }
-  setTimeout(() => process.exit(1), 10000).unref();
 }
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 process.on("SIGINT", () => shutdown("SIGINT"));
