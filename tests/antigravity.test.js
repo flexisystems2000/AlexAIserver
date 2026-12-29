@@ -107,15 +107,15 @@ test("5xx retries are bounded before the lite model is attempted", async () => {
   assert.equal(calls, 4);
 });
 
-test("unsupported thinking level is rejected before worker invocation", async () => {
-  let calls = 0;
-  await assert.rejects(
-    askModel([], [], {
-      apiKey: "present",
-      thinkingLevel: "xhigh",
-      worker: async () => { calls += 1; }
-    }),
-    /low, medium or high/
-  );
-  assert.equal(calls, 0);
+test("hosted-agent worker payload selects a model without thinking configuration", async () => {
+  let received;
+  await askModel([], [], {
+    apiKey: "present",
+    worker: async payload => {
+      received = payload;
+      return { ok: true, interaction: { status: "completed", output_text: "Ready", steps: [] } };
+    }
+  });
+  assert.equal(received.model, "gemini-3.8-flash");
+  assert.equal(Object.hasOwn(received, "thinking_level"), false);
 });
