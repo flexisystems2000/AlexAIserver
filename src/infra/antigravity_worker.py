@@ -282,7 +282,7 @@ def _error_payload(exc: Exception, api_key: str | None) -> dict[str, Any]:
             if response is not None else ""
         ),
         "interaction_status": str(getattr(exc, "interaction_status", "") or ""),
-        "interaction_id": str(getattr(exc, "interaction_id", "") or "")[:48],
+        "interaction_id": str(getattr(exc, "interaction_id", "") or ""),
         "poll_count": int(getattr(exc, "poll_count", 0) or 0),
         "elapsed_seconds": float(getattr(exc, "elapsed_seconds", 0) or 0),
     }
@@ -351,7 +351,7 @@ def run_request(payload: dict[str, Any], client_factory=None) -> dict[str, Any]:
                     f"interaction_id={interaction_id[:48]}."
                 )
                 error.interaction_status = status
-                error.interaction_id = interaction_id[:48]
+                error.interaction_id = interaction_id
                 error.poll_count = poll_count
                 error.elapsed_seconds = round(elapsed, 1)
                 raise error
