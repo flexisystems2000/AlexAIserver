@@ -292,10 +292,11 @@ const managerTools = [
         type: "object",
         properties: {
           group_ids: {
-            type: "array",
+            type: ["array", "string"],
             items: { type: "string", enum: Object.keys(groups) },
             minItems: 1,
-            uniqueItems: true
+            uniqueItems: true,
+            description: "Capability group IDs. Accepts an array such as [\"github\", \"supabase\"] or a single group ID string; comma-separated strings are also accepted."
           }
         },
         required: ["group_ids"],
@@ -355,7 +356,11 @@ function executeManagerTool(name, args, session) {
   if (name === "discover_tool_groups") return discover(args.query, session);
 
   if (name === "load_tool_group") {
-    const requested = Array.isArray(args.group_ids) ? args.group_ids : [];
+    const requested = Array.isArray(args.group_ids)
+      ? args.group_ids
+      : typeof args.group_ids === "string"
+        ? args.group_ids.split(",").map(id => id.trim()).filter(Boolean)
+        : [];
     const loaded = [];
     const unavailable = [];
     for (const id of requested) {
