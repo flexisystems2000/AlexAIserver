@@ -57,10 +57,8 @@ async function handleMessage(message) {
   }
 
   const requesterJid = normalizeJid(activeSocket.user?.id);
-  await activeSocket.sendPresenceUpdate("composing", jid);
-  await activeSocket.sendMessage(jid, {
-    text: "Devora has accepted the task and is starting its coding workspace."
-  });
+  // Do not send an artificial acknowledgement. Run the task in the background
+  // and send only its actual result when execution finishes.
   try {
     const result = await runTask({ instruction, requesterJid, whatsappJid: jid });
     if (socket === activeSocket) {
@@ -130,11 +128,16 @@ async function startWhatsApp() {
       saveCreds().catch(error => logger.error({ err: error }, "Could not persist WhatsApp credentials to Neon"));
     });
 
-    currentSocket.ev.on("messages.upsert", async ({ messages, type }) => {
+    currentSocket.ev.on("messages.upsert", ({ messages, type }) => {
       if (socket !== currentSocket || type !== "notify") return;
+
+      // Match GMST's non-blocking dispatch: one slow AI task must not hold up
+      // processing of later WhatsApp messages in the same upsert batch.
       for (const message of messages) {
-        try { await handleMessage(message); }
-        catch (error) { logger.error({ err: error }, "WhatsApp message handler failed"); }
+        void handleMessage(message).catch(error => {
+          logger.error({ err: error, messageId: message?.key?.id || null },
+            "WhatsApp message handler failed");
+        });
       }
     });
 
