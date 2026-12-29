@@ -124,9 +124,7 @@ class AntigravityWorkerTests(unittest.TestCase):
             "type": "antigravity",
             "model": "gemini-3.8-flash",
         })
-        self.assertEqual(request["extra_body"], {
-            "generation_config": {"thinking_level": "medium"}
-        })
+        self.assertEqual(request["extra_body"], {"thinking_level": "medium"})
         self.assertEqual(request["tools"][0]["type"], "function")
         self.assertEqual(request["tools"][0]["name"], "github_get_repository")
 
