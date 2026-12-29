@@ -6,6 +6,17 @@ const integrationStorage = require("./supabase");
 const API = "https://api.supabase.com";
 const TIMEOUT_MS = 30000;
 
+// Flexi Educational Consult's intended Supabase project.
+const DEFAULT_PROJECT_REF = process.env.SUPABASE_DEFAULT_PROJECT_REF || "ryvauylmymcvbvvlaceb";
+const ALLOWED_PROJECT_REFS = new Set([DEFAULT_PROJECT_REF, ...(process.env.SUPABASE_ALLOWED_PROJECT_REFS || "").split(",").map(value => value.trim()).filter(Boolean)]);
+
+function resolveProjectRef(value) {
+  const projectRef = String(value || DEFAULT_PROJECT_REF).trim();
+  if (!/^[a-z0-9]{20}$/.test(projectRef)) throw new Error("Invalid Supabase project reference.");
+  if (!ALLOWED_PROJECT_REFS.has(projectRef)) throw new Error("Blocked Supabase project " + projectRef + ". Devora is configured for Flexi project " + DEFAULT_PROJECT_REF + ". Explicitly approve another project through SUPABASE_ALLOWED_PROJECT_REFS before using it.");
+  return projectRef;
+}
+
 function cleanError(value) {
   return String(value || "Supabase Management API request failed")
     .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
@@ -111,43 +122,35 @@ async function executeTool(name, args = {}) {
     case "supabase_list_organizations":
       return request("/v1/organizations");
 
-    case "supabase_list_projects":
-      return request("/v1/projects", {
-        query: args.organization_id ? { organization_id: args.organization_id } : undefined
-      });
+    case "supabase_list_projects": {
+      const result = await request("/v1/projects", { query: args.organization_id ? { organization_id: args.organization_id } : undefined });
+      const projects = Array.isArray(result) ? result : result?.projects || [];
+      const allowed = projects.filter(project => ALLOWED_PROJECT_REFS.has(String(project?.id || project?.ref || "")));
+      return { projects: allowed, filtered_out: projects.length - allowed.length, preferred_project_ref: DEFAULT_PROJECT_REF };
+    }
 
     case "supabase_get_project":
-      if (!args.project_ref) throw new Error("project_ref is required.");
-      return request("/v1/projects/" + encodeURIComponent(args.project_ref));
+      return request("/v1/projects/" + encodeURIComponent(resolveProjectRef(args.project_ref)));
 
     case "supabase_get_project_health":
-      if (!args.project_ref) throw new Error("project_ref is required.");
-      return request("/v1/projects/" + encodeURIComponent(args.project_ref) + "/health", {
-        query: args.services ? { services: Array.isArray(args.services) ? args.services.join(",") : args.services } : undefined
-      });
+      return request("/v1/projects/" + encodeURIComponent(resolveProjectRef(args.project_ref)) + "/health", { query: args.services ? { services: Array.isArray(args.services) ? args.services.join(",") : args.services } : undefined });
 
     case "supabase_list_edge_functions":
-      if (!args.project_ref) throw new Error("project_ref is required.");
-      return request("/v1/projects/" + encodeURIComponent(args.project_ref) + "/functions");
+      return request("/v1/projects/" + encodeURIComponent(resolveProjectRef(args.project_ref)) + "/functions");
 
     case "supabase_execute_sql":
-      if (!args.project_ref || !args.query) throw new Error("project_ref and query are required.");
-      return request("/v1/projects/" + encodeURIComponent(args.project_ref) + "/database/query", {
-        method: "POST",
-        body: { query: args.query }
-      });
+      if (!args.query) throw new Error("query is required.");
+      return request("/v1/projects/" + encodeURIComponent(resolveProjectRef(args.project_ref)) + "/database/query", { method: "POST", body: { query: args.query } });
 
-    case "supabase_management_api":
+    case "supabase_management_api": {
       if (!args.path) throw new Error("path is required.");
-      return request(args.path, {
-        method: args.method || "GET",
-        query: args.query,
-        body: args.body
-      });
+      const projectPath = String(args.path).match(/^\\/v1\\/projects\\/([^/?#]+)/);
+      if (projectPath) resolveProjectRef(decodeURIComponent(projectPath[1]));
+      return request(args.path, { method: args.method || "GET", query: args.query, body: args.body });
+    }
 
     default:
       throw new Error("Unknown Supabase tool: " + name);
   }
 }
-
 module.exports = { request, executeTool, diagnoseConnection };
