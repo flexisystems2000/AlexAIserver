@@ -1,6 +1,7 @@
 "use strict";
 
 const { getAccessToken } = require("./supabase-oauth");
+const integrationStorage = require("./supabase");
 
 const API = "https://api.supabase.com";
 const TIMEOUT_MS = 30000;
@@ -70,6 +71,39 @@ async function request(path, { method = "GET", query, body } = {}) {
   return redact(data);
 }
 
+async function diagnoseConnection() {
+  const credentials = await integrationStorage.getOAuthCredentials("supabase");
+  if (!credentials) return { connected: false, reason: "No active Supabase OAuth grant is stored." };
+
+  const token = await getAccessToken();
+  async function inspect(path) {
+    const response = await fetch(API + path, {
+      headers: { Authorization: "Bearer " + token, Accept: "application/json" },
+      signal: AbortSignal.timeout(TIMEOUT_MS)
+    });
+    const raw = await response.text();
+    let data = null;
+    if (raw) { try { data = JSON.parse(raw); } catch { data = raw.slice(0, 1500); } }
+    return { status: response.status, ok: response.ok, data: response.ok ? redact(data) : cleanError(typeof data === "object" && data ? JSON.stringify(data) : data) };
+  }
+
+  const [organizations, projects] = await Promise.all([
+    inspect("/v1/organizations"),
+    inspect("/v1/projects")
+  ]);
+  return {
+    connected: true,
+    accountLabel: credentials.accountLabel || null,
+    grantedScopes: credentials.scopes || [],
+    expiresAt: credentials.expiresAt || null,
+    grantedProjectRefs: credentials.metadata?.project_refs ?? null,
+    callbackOrganizationIds: credentials.metadata?.organization_ids || [],
+    callbackOrganizationNames: credentials.metadata?.organization_slugs || [],
+    organizations,
+    projects
+  };
+}
+
 async function executeTool(name, args = {}) {
   switch (name) {
     case "supabase_list_organizations":
@@ -114,4 +148,4 @@ async function executeTool(name, args = {}) {
   }
 }
 
-module.exports = { request, executeTool };
+module.exports = { request, executeTool, diagnoseConnection };
