@@ -86,7 +86,7 @@ async function main() {
     apiKey,
     agentModel: process.env.ANTIGRAVITY_AGENT_MODEL || "gemini-3.8-flash",
     maxRetries: 2,
-    requestTimeoutMs: 90000
+    requestTimeoutMs: Number(process.env.ANTIGRAVITY_REQUEST_TIMEOUT_MS || 300000)
   };
 
   const first = await askModel(messages, tools, settings);
