@@ -223,33 +223,69 @@ async function runModelTeam(task) {
 }
 
 async function askModel(messages, tools) {
-  const failures = [];
   const boundedMessages = compactMessages(messages, tools);
   const promptTokens = estimatePromptTokens(boundedMessages, tools);
   const largePrompt = promptTokens >= config.ai.largePromptThreshold;
-  const xkiro = { name: "xkiro", ...config.ai.xkiro };
-  const openrouter = { name: "openrouter", ...config.ai.openrouter };
-  const route = [xkiro, openrouter];
+  const providers = [
+    { name: "xkiro", ...config.ai.xkiro },
+    { name: "openrouter", ...config.ai.openrouter }
+  ];
 
-  for (const provider of route) {
-    const result = await tryProvider(provider, boundedMessages, tools, failures);
-    if (result) return { ...result, estimatedPromptTokens: promptTokens, largePrompt };
+  // Fan out exactly once to every configured model. A successful response
+  // does not cancel the other calls; those responses are retained as peer
+  // results, while the first configured successful result remains the
+  // coordinator's single authoritative response (including any tool calls).
+  const candidates = providers.flatMap(provider =>
+    (provider.models || []).map(model => ({ provider, model }))
+  );
+  const settled = await Promise.all(candidates.map(async candidate => {
+    try {
+      const result = await requestFrom(candidate.provider, candidate.model, boundedMessages, tools);
+      return { ok: true, result };
+    } catch (error) {
+      return { ok: false, failure: {
+        provider: candidate.provider.name,
+        model: candidate.model,
+        status: Number(error.status || 0),
+        message: String(error.message || "Provider request failed").slice(0, 500)
+      } };
+    }
+  }));
+
+  const failures = settled.filter(item => !item.ok).map(item => item.failure);
+  const successful = settled.filter(item => item.ok).map(item => item.result);
+
+  // Antigravity is always called once as a peer, not only after other
+  // providers fail. It therefore works in both collaborative and recovery
+  // situations and never waits for a teammate's output to exist.
+  let seniorResult = null;
+  try {
+    seniorResult = await antigravity.askModel(boundedMessages, tools, config.ai.antigravity);
+    successful.push(seniorResult);
+  } catch (error) {
+    if (Array.isArray(error.providerFailures)) failures.push(...error.providerFailures);
+    else failures.push({
+      provider: "google-antigravity",
+      model: null,
+      status: Number(error.status || 0),
+      message: String(error.message || "Antigravity request failed").slice(0, 500)
+    });
   }
 
-  try {
-    const result = await antigravity.askModel(boundedMessages, tools, config.ai.antigravity);
+  if (successful.length) {
+    const selected = successful[0];
     return {
-      ...result, fallback: true, failures: [...failures, ...(result.failures || [])],
-      estimatedPromptTokens: promptTokens, largePrompt
+      ...selected,
+      fallback: selected.provider === "google-antigravity" || failures.length > 0,
+      peerResults: successful.map(item => ({
+        provider: item.provider || "google-antigravity",
+        model: item.model || null,
+        message: item.message
+      })),
+      failures,
+      estimatedPromptTokens: promptTokens,
+      largePrompt
     };
-  } catch (antigravityError) {
-    if (Array.isArray(antigravityError.providerFailures)) failures.push(...antigravityError.providerFailures);
-    else failures.push({
-      provider: "google-antigravity", model: null,
-      status: Number(antigravityError.status || 0),
-      reason: String(antigravityError.reason || "").slice(0, 160),
-      message: String(antigravityError.message || "Antigravity request failed").slice(0, 500)
-    });
   }
 
   const error = new Error("All eligible AI providers and configured models failed. " +
